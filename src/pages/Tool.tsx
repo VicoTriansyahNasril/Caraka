@@ -65,7 +65,7 @@ export function ToolPage({ tool, initial }: { tool: Tool; initial: Item[] }) {
       {heading(tool.title)}
       {!items.length ? (
         <div className="mx-auto max-w-2xl">
-          <Dropzone accept={tool.accept} single={tool.single} onAdd={setItems} />
+          <Dropzone accept={tool.accept} single={tool.single} camera={tool.camera} onAdd={setItems} />
           <p className="mt-4 flex items-center justify-center gap-2 text-sm text-muted"><Icon name="lock" size={18} />File tidak keluar dari perangkat ini.</p>
         </div>
       ) : (

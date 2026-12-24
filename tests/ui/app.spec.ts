@@ -120,9 +120,15 @@ test('file yang tidak didukung ditolak dengan namanya', async ({ page }) => {
 })
 
 test('tidak ada tampilan yang melebar ke samping di setiap alat', async ({ page }) => {
-  for (const id of ['', 'watermark', 'kompres', 'pdf-ke-word', 'gabung-pdf', 'pisah-pdf', 'gambar-ke-pdf', 'ubah-format', 'atur-halaman', 'nomor-halaman', 'tanda-tangan', 'sensor', 'hapus-metadata', 'pdf-ke-gambar', 'edit-gambar']) {
+  for (const id of ['', 'watermark', 'kompres', 'pdf-ke-word', 'gabung-pdf', 'pisah-pdf', 'gambar-ke-pdf', 'ubah-format', 'atur-halaman', 'nomor-halaman', 'tanda-tangan', 'sensor', 'hapus-metadata', 'pdf-ke-gambar', 'edit-gambar', 'word-ke-pdf', 'baca-teks', 'scan', 'password-pdf']) {
     await page.goto(`/#/${id}`)
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
     expect(overflow, id).toBeLessThanOrEqual(0)
   }
+})
+
+test('file Word di halaman utama hanya menawarkan alat yang cocok', async ({ page }) => {
+  await page.getByTestId('file').setInputFiles({ name: 'surat.docx', mimeType: '', buffer: Buffer.from('PK\x03\x04 word/') })
+  await expect(page.getByRole('button', { name: /^Word ke PDF/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Watermark/ })).toHaveCount(0)
 })

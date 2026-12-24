@@ -7,13 +7,17 @@ import { type Watermark, drawWatermark } from './watermark'
 export type Progress = (fraction: number) => void
 
 export async function load(file: File) {
+  const bytes = await file.arrayBuffer()
   try {
-    const doc = await PDFDocument.load(await file.arrayBuffer(), { updateMetadata: false })
+    const doc = await PDFDocument.load(bytes, { updateMetadata: false })
     doc.getPageCount()
     return doc
   } catch (e) {
     // pdf-lib melempar pesan internal yang beragam untuk PDF rusak; selain terkunci dan memori, artinya sama.
     const known = toAppError(e)
+    // Bisa dibuka tanpa password tetapi tetap terenkripsi: pemiliknya melarang perubahan, dan itu dihormati.
+    if (/password/.test(known.message) && (await PDFDocument.load(bytes, { updateMetadata: false, password: '' }).then(() => true, () => false)))
+      throw new AppError('Pemilik PDF ini membatasi perubahan.', 'Kalau kamu tahu password pemiliknya, buka dulu lewat alat Password PDF.')
     throw /password|Memori/.test(known.message) ? known : new AppError('PDF tidak bisa dibaca, kemungkinan rusak.', 'Coba buka file aslinya. Kalau bisa terbuka, simpan ulang sebagai PDF lalu coba lagi.')
   }
 }

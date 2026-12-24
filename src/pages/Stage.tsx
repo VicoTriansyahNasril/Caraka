@@ -2,6 +2,7 @@ import { type PointerEvent, useEffect, useRef, useState } from 'react'
 import { type AppError, toAppError } from '../lib/errors'
 import type { Box } from '../lib/extra'
 import { type Preview, openDoc } from '../lib/preview'
+import { findCorners } from '../lib/scan'
 import type { Job } from '../lib/worker'
 import { Loading } from '../ui/Brand'
 import { Alert, Button } from '../ui/controls'
@@ -38,6 +39,9 @@ function PageEditor({ doc, job, onChange }: { doc: Preview; job: Job; onChange: 
   const [draft, setDraft] = useState<Box | null>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const from = useRef({ x: 0, y: 0 })
+  const corner = useRef(0)
+  const latest = useRef(job)
+  latest.current = job
 
   useEffect(() => {
     let live = true
@@ -46,6 +50,13 @@ function PageEditor({ doc, job, onChange }: { doc: Preview; job: Job; onChange: 
       Object.assign(canvas.current, { width: c.width, height: c.height })
       canvas.current.getContext('2d')!.drawImage(c, 0, 0)
       setSize({ w: c.width, h: c.height })
+      const now = latest.current
+      if (now.op !== 'scan') return
+      const s = 320 / Math.max(c.width, c.height)
+      const small = Object.assign(document.createElement('canvas'), { width: Math.round(c.width * s), height: Math.round(c.height * s) })
+      const ctx = small.getContext('2d')!
+      ctx.drawImage(c, 0, 0, small.width, small.height)
+      onChange({ ...now, corners: findCorners(ctx.getImageData(0, 0, small.width, small.height)) })
     }, (e) => live && setError(toAppError(e)))
     return () => { live = false }
   }, [doc, page])
@@ -74,6 +85,12 @@ function PageEditor({ doc, job, onChange }: { doc: Preview; job: Job; onChange: 
       e.currentTarget.setPointerCapture(e.pointerId)
       from.current = at
     }
+    if (job.op === 'scan') {
+      if (!e.buttons) return
+      const far = (p: { x: number; y: number }) => Math.hypot((p.x - at.x) * r.width, (p.y - at.y) * r.height)
+      if (e.type === 'pointerdown') corner.current = job.corners.reduce((best, p, i) => (far(p) < far(job.corners[best]) ? i : best), 0)
+      return onChange({ ...job, corners: job.corners.map((p, i) => (i === corner.current ? at : p)) })
+    }
     if (job.op === 'sign') {
       if (!e.buttons || !job.ink) return
       const { w, h } = job.box
@@ -101,6 +118,12 @@ function PageEditor({ doc, job, onChange }: { doc: Preview; job: Job; onChange: 
           <canvas ref={canvas} role="img" aria-label={`Halaman ${page + 1}`} className="block max-h-[55dvh] max-w-full bg-white lg:max-h-[70dvh]" />
           {job.op === 'redact' && [...job.boxes, ...(draft ? [draft] : [])].filter((b) => b.page === page).map((b, i) => <span key={i} className="absolute bg-black" style={place(b)} />)}
           {crop && <span className="absolute border-2 border-white shadow-[0_0_0_9999px_rgb(0_0_0/0.55)]" style={place(crop)} />}
+          {job.op === 'scan' && (
+            <>
+              <svg viewBox="0 0 1 1" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 size-full"><polygon points={job.corners.map((p) => `${p.x},${p.y}`).join(' ')} fill="#1f2fb82e" stroke="#1f2fb8" strokeWidth="3" vectorEffect="non-scaling-stroke" /></svg>
+              {job.corners.map((p, i) => <span key={i} data-testid="corner" className="pointer-events-none absolute size-7 -translate-1/2 rounded-full border-4 border-white bg-[#1f2fb8]" style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%` }} />)}
+            </>
+          )}
           {job.op === 'sign' && ink && job.box.page === page && <img src={ink.url} alt="Tanda tangan" draggable={false} className="absolute cursor-move outline-2 outline-primary outline-dashed" style={place({ ...job.box, h: fitted })} />}
         </div>
       </div>

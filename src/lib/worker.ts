@@ -4,6 +4,8 @@ import { AppError, toAppError } from './errors'
 import { type ImageExt, type Kind, type Output, sniff } from './files'
 import type { CompressOptions } from './image'
 import type { Box, ImageEdit, NumberStyle, PagePlan } from './extra'
+import type { OcrOptions } from './ocr'
+import type { Look, Point } from './scan'
 import type { Watermark } from './watermark'
 
 export type Job =
@@ -20,6 +22,10 @@ export type Job =
   | { op: 'toImages'; format: ImageExt; dpi: number; pages: string }
   | { op: 'edit'; edit: ImageEdit }
   | { op: 'strip' }
+  | { op: 'ocr'; options: OcrOptions }
+  | { op: 'scan'; corners: Point[]; look: Look; to: 'pdf' | 'jpg' }
+  | { op: 'password'; mode: 'lock' | 'unlock'; password: string }
+  | { op: 'fromWord' }
 
 export type Result = { source: string; size: number; outputs: Output[]; error?: { message: string; hint: string } }
 export type Message = { progress: number } | { results: Result[] }
@@ -39,7 +45,7 @@ async function loadFonts() {
 async function kindOf(file: File, allowed: 'pdf' | 'image' | 'any'): Promise<Kind> {
   if (!file.size) throw new AppError('File ini kosong (0 byte).', 'Salin ulang atau unduh lagi file aslinya.')
   const kind = await sniff(file)
-  if (!kind || (allowed === 'pdf' && kind !== 'pdf') || (allowed === 'image' && kind === 'pdf'))
+  if (!kind || kind === 'docx' || (allowed === 'pdf' && kind !== 'pdf') || (allowed === 'image' && kind === 'pdf'))
     throw new AppError(`Isi file ini bukan ${allowed === 'pdf' ? 'PDF' : allowed === 'image' ? 'JPG, PNG, atau WebP' : 'PDF, JPG, PNG, atau WebP'}.`, 'Ekstensi namanya mungkin tidak sesuai dengan isinya.')
   return kind
 }
@@ -110,6 +116,20 @@ async function run(job: Job, files: File[], progress: Progress): Promise<Result[
         return job.op === 'redact' ? extra.redact(f, kind, job.boxes, assets, p) : extra.stripMetadata(f, kind)
       })
     }
+    case 'ocr': {
+      const { ocr } = await import('./ocr')
+      return perFile(files, progress, async (f, p) => ocr(f, await kindOf(f, 'any'), job.options, assets, p))
+    }
+    case 'scan': {
+      const { scanDocument } = await import('./extra')
+      return perFile(files, progress, async (f) => (await kindOf(f, 'image'), scanDocument(f, job.corners, job.look, job.to)))
+    }
+    case 'password': {
+      const { lockPdf, unlockPdf } = await import('./extra')
+      return perFile(files, progress, async (f) => (await kindOf(f, 'pdf'), (job.mode === 'lock' ? lockPdf : unlockPdf)(f, job.password)))
+    }
+    case 'fromWord':
+      throw new AppError('Word ke PDF tidak dijalankan di worker.')
     case 'edit': {
       const { editImage } = await import('./extra')
       return perFile(files, progress, async (f) => editImage(f, (await kindOf(f, 'image')) as ImageExt, job.edit))

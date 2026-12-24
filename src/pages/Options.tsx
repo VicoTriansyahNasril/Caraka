@@ -112,5 +112,35 @@ export function Options({ job, onChange, hasPdf }: Props) {
         </>
       )
     }
+    case 'fromWord':
+      return <p className="text-sm text-muted">Teks, tabel, daftar, dan gambar dipertahankan. Font diganti yang paling mirip, jadi pemotongan halaman bisa sedikit berbeda dari Microsoft Word.</p>
+    case 'ocr': {
+      const { options } = job
+      const set = (patch: Partial<typeof options>) => onChange({ ...job, options: { ...options, ...patch } })
+      return (
+        <>
+          <Choices label="Hasil" value={options.to} onChange={(to) => set({ to })} options={[{ value: 'word', label: 'Word', hint: 'Bisa diedit' }, { value: 'pdf', label: 'PDF', hint: 'Bisa dicari' }, { value: 'text', label: 'Teks', hint: 'Tanpa format' }]} />
+          <Choices label="Bahasa dokumen" value={options.lang} onChange={(lang) => set({ lang })} options={[{ value: 'ind', label: 'Indonesia' }, { value: 'eng', label: 'Inggris' }, { value: 'ind+eng', label: 'Keduanya' }]} />
+          <p className="text-sm text-muted">Dibaca langsung di perangkat ini. Foto yang terang dan tegak memberi hasil terbaik.</p>
+        </>
+      )
+    }
+    case 'scan':
+      return (
+        <>
+          <Choices label="Tampilan" value={job.look} onChange={(look) => onChange({ ...job, look })} options={[{ value: 'clean', label: 'Bersih', hint: 'Bayangan hilang' }, { value: 'bw', label: 'Hitam putih', hint: 'Siap fotokopi' }, { value: 'original', label: 'Asli', hint: 'Warna foto' }]} />
+          <Choices label="Simpan sebagai" value={job.to} onChange={(to) => onChange({ ...job, to })} options={[{ value: 'pdf', label: 'PDF A4' }, { value: 'jpg', label: 'JPG' }]} />
+          <p className="text-sm text-muted">Tepi kertas dicari otomatis. Geser keempat titik kalau belum pas.</p>
+        </>
+      )
+    case 'password':
+      return (
+        <>
+          <Choices label="Yang dilakukan" value={job.mode} onChange={(mode) => onChange({ ...job, mode })} options={[{ value: 'lock', label: 'Kunci PDF' }, { value: 'unlock', label: 'Buka kunci' }]} />
+          <Field label={job.mode === 'lock' ? 'Password baru' : 'Password PDF ini'} hint={job.mode === 'lock' ? 'Dikunci dengan enkripsi AES-256. Password tidak disimpan di mana pun.' : 'Hanya bisa dibuka dengan password yang benar.'}>
+            <input className="input" type="text" autoComplete="off" autoCapitalize="none" spellCheck={false} value={job.password} onChange={(e) => onChange({ ...job, password: e.target.value })} />
+          </Field>
+        </>
+      )
   }
 }

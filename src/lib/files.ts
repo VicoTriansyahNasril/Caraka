@@ -14,15 +14,23 @@ export const MIME = {
 
 export type ImageExt = 'jpg' | 'png' | 'webp'
 export type Kind = 'pdf' | ImageExt
+export type FileKind = Kind | 'docx'
 
 /** Jenis file dibaca dari isinya, karena ekstensi bisa salah. */
-export async function sniff(file: Blob): Promise<Kind | null> {
+export async function sniff(file: Blob): Promise<FileKind | null> {
   const b = new Uint8Array(await file.slice(0, 1024).arrayBuffer())
   const ascii = String.fromCharCode(...b)
   if (b[0] === 0xff && b[1] === 0xd8) return 'jpg'
   if (ascii.startsWith('\x89PNG')) return 'png'
   if (ascii.startsWith('RIFF') && ascii.slice(8, 12) === 'WEBP') return 'webp'
+  if (ascii.startsWith('PK\x03\x04') && (/\.docx$/i.test((file as File).name ?? '') || ascii.includes('word/'))) return 'docx'
   return ascii.includes('%PDF-') ? 'pdf' : null
+}
+
+/** Foto bawaan iPhone. */
+export async function isHeic(file: Blob) {
+  const s = String.fromCharCode(...new Uint8Array(await file.slice(4, 12).arrayBuffer()))
+  return /^ftyp(hei|hev|mif1|msf1)/.test(s)
 }
 
 export const baseName = (name: string) => name.replace(/\.[^.]+$/, '') || 'file'

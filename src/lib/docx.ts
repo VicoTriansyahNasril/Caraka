@@ -88,7 +88,7 @@ export async function writeDocx(doc: Doc): Promise<Bytes> {
 export async function pdfToDocx(file: File, assets: string, progress: (f: number) => void): Promise<Output> {
   const { pages, slanted, scanned, lost } = await readPdf(file, assets, (f) => progress(f * 0.9))
   if (scanned === pages.length)
-    throw new AppError('PDF ini hasil scan, jadi tidak ada teks yang bisa diambil.', 'Isinya berupa foto halaman. Mengubahnya menjadi teks memerlukan OCR.')
+    throw new AppError('PDF ini hasil scan, jadi tidak ada teks yang bisa diambil.', 'Isinya berupa foto halaman. Pakai alat Baca teks (OCR) dan pilih hasil Word.')
   if (pages.every((p) => !p.texts.some((t) => t.s.trim()) && !p.pics.length))
     throw new AppError('Tidak ada teks atau gambar yang ditemukan di PDF ini.', 'Isinya mungkin kosong atau seluruhnya berupa bentuk vektor.')
   const notes = [

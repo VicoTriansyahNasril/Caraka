@@ -11,7 +11,7 @@ export function toAppError(e: unknown): AppError {
   const name = (e as Error)?.name ?? ''
   const text = `${name} ${(e as Error)?.message ?? e}`
   if (/password|encrypt/i.test(text))
-    return new AppError('PDF ini dikunci dengan password.', 'Buka kuncinya dulu lewat aplikasi pembuatnya, lalu coba lagi.')
+    return new AppError('PDF ini dikunci dengan password.', 'Buka kuncinya dulu lewat alat Password PDF, lalu coba lagi.')
   if (/memory|allocation|array buffer|invalid canvas size/i.test(text))
     return new AppError('Memori perangkat tidak cukup untuk file ini.', 'Tutup aplikasi lain, atau proses file yang lebih kecil.')
   if (/InvalidPDF|parse|No PDF header|PDFHeader|Missing PDF|traverse|catalog/i.test(text))

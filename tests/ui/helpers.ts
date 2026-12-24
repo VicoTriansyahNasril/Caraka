@@ -29,9 +29,9 @@ export const save = async (page: Page, button = /^Simpan/) => {
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: button }).first().click()])
   return { name: download.suggestedFilename(), data: readFileSync((await download.path())!) }
 }
-export const run = async (page: Page, action: RegExp) => {
+export const run = async (page: Page, action: RegExp, timeout = 20_000) => {
   await page.getByRole('button', { name: action }).click()
-  await expect(page.getByRole('heading', { name: 'Selesai' })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('heading', { name: 'Selesai' })).toBeVisible({ timeout })
 }
 
 /** Setiap tes juga gagal bila ada error di konsol atau permintaan ke luar aplikasi. */

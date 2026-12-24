@@ -4,6 +4,7 @@ import { type Bytes, type ImageExt, type Kind, type Output, MIME, baseName, pars
 import { decode, encode, toCanvas } from './image'
 import { type Progress, load, save } from './pdf'
 import { openPdf } from './pdfOpen'
+import { type Look, type Point, straighten } from './scan'
 
 /** Kotak dalam pecahan 0 sampai 1 dari halaman yang terlihat, titik (0,0) di kiri atas. */
 export type Box = { page: number; x: number; y: number; w: number; h: number }
@@ -100,7 +101,7 @@ class FilterFactory {
   destroy() {}
 }
 
-async function eachPage(file: File, assets: string, dpi: number, pick: string, use: (canvas: OffscreenCanvas, index: number, size: { w: number; h: number }) => Promise<void>, progress: Progress) {
+export async function eachPage(file: File, assets: string, dpi: number, pick: string, use: (canvas: OffscreenCanvas, index: number, size: { w: number; h: number }, count: number) => Promise<void>, progress: Progress) {
   const task = await openPdf(file, assets, { CanvasFactory, FilterFactory })
   const doc = await task.promise
   const wanted = pick.trim() ? [...new Set(parseRanges(pick, doc.numPages).flat())] : Array.from({ length: doc.numPages }, (_, i) => i)
@@ -114,7 +115,7 @@ async function eachPage(file: File, assets: string, dpi: number, pick: string, u
     ctx.fillStyle = '#fff'
     ctx.fillRect(0, 0, canvas.width, canvas.height)
     await page.render({ canvas: canvas as unknown as HTMLCanvasElement, viewport }).promise
-    await use(canvas, index, { w, h })
+    await use(canvas, index, { w, h }, wanted.length)
     page.cleanup()
     progress((n + 1) / wanted.length)
   }
@@ -257,4 +258,42 @@ export function orientation(b: Uint8Array) {
     if (view.getUint16(at, little) === 0x0112) return view.getUint16(at + 8, little)
   }
   return 1
+}
+
+export async function scanDocument(file: File, corners: Point[], look: Look, to: 'pdf' | 'jpg'): Promise<Output> {
+  const canvas = toCanvas(await decode(file))
+  const flat = straighten(canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height), corners, look)
+  const page = new OffscreenCanvas(flat.width, flat.height)
+  page.getContext('2d')!.putImageData(flat, 0, 0)
+  const data = await encode(page, 'jpg', 85)
+  if (to === 'jpg') return out(file, 'scan', 'jpg', data)
+  const doc = await PDFDocument.create()
+  const [w, h] = flat.width > flat.height ? [841.89, 595.28] : [595.28, 841.89]
+  const s = Math.min(w / flat.width, h / flat.height)
+  doc.addPage([w, h]).drawImage(await doc.embedJpg(data), { x: (w - flat.width * s) / 2, y: (h - flat.height * s) / 2, width: flat.width * s, height: flat.height * s })
+  return out(file, 'scan', 'pdf', await save(doc))
+}
+
+export async function lockPdf(file: File, password: string): Promise<Output> {
+  const doc = await load(file)
+  doc.encrypt({ userPassword: password, ownerPassword: password })
+  return out(file, 'terkunci', 'pdf', await save(doc), 'Simpan password ini baik-baik. Caraka tidak bisa memulihkannya.')
+}
+
+export async function unlockPdf(file: File, password: string): Promise<Output> {
+  const bytes = await file.arrayBuffer()
+  let locked = false
+  try {
+    await PDFDocument.load(bytes, { updateMetadata: false })
+  } catch {
+    locked = true
+  }
+  if (!locked) throw new AppError('PDF ini tidak dikunci.', 'Tidak ada password yang perlu dibuka.')
+  const doc = await PDFDocument.load(bytes, { updateMetadata: false, password }).catch((e) => {
+    throw /password/i.test(String(e)) ? new AppError('Password salah.', 'Periksa huruf besar dan kecilnya, lalu coba lagi.') : e
+  })
+  // Disalin ke dokumen baru, supaya pengaturan enkripsi lama tidak ikut tersimpan.
+  const open = await PDFDocument.create()
+  for (const page of await open.copyPages(doc, doc.getPageIndices())) open.addPage(page)
+  return out(file, 'terbuka', 'pdf', await save(open))
 }

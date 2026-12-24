@@ -1,25 +1,39 @@
 import { type ReactNode, useRef, useState } from 'react'
-import { type Kind, formatSize, sniff } from '../lib/files'
+import { type FileKind, formatSize, isHeic, sniff } from '../lib/files'
 import { Alert, Button } from './controls'
 import { Icon } from './Icon'
 
-export type Accept = 'pdf' | 'image' | 'any'
-export type Item = { id: number; file: File; kind: Kind }
+/** 'any' = PDF dan gambar; 'all' = ditambah Word, untuk halaman utama. */
+export type Accept = 'pdf' | 'image' | 'word' | 'any' | 'all'
+export type Item = { id: number; file: File; kind: FileKind }
 
-const ACCEPT = { pdf: '.pdf,application/pdf', image: 'image/jpeg,image/png,image/webp', any: '.pdf,application/pdf,image/jpeg,image/png,image/webp' }
-const LABEL = { pdf: 'PDF', image: 'JPG, PNG, atau WebP', any: 'PDF, JPG, PNG, atau WebP' }
+const IMAGES = 'image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif'
+const ACCEPT = { pdf: '.pdf,application/pdf', image: IMAGES, word: '.docx', any: `.pdf,application/pdf,${IMAGES}`, all: `.pdf,application/pdf,.docx,${IMAGES}` }
+const LABEL = { pdf: 'PDF', image: 'JPG, PNG, WebP, atau HEIC', word: 'Word (.docx)', any: 'PDF, JPG, PNG, WebP, atau HEIC', all: 'PDF, Word, atau gambar' }
 let nextId = 1
 
-export const allows = (accept: Accept, kind: Kind) => accept === 'any' || (accept === 'pdf') === (kind === 'pdf')
+export const allows = (accept: Accept, kind: FileKind) => accept === 'all' || (accept === 'word' ? kind === 'docx' : kind !== 'docx' && (accept === 'any' || (accept === 'pdf') === (kind === 'pdf')))
 
-export function Dropzone({ accept, onAdd, compact, single, children }: { accept: Accept; single?: boolean; onAdd: (items: Item[]) => void; compact?: boolean; children?: ReactNode }) {
+/** HEIC diubah menjadi JPG saat dipilih, sehingga semua alat bisa memakainya. */
+async function identify(original: File) {
+  if (!(await isHeic(original))) return { file: original, kind: await sniff(original) }
+  const { heicTo } = await import('heic-to/csp')
+  const jpg = await heicTo({ blob: original, type: 'image/jpeg', quality: 0.92 })
+  return { file: new File([jpg], original.name.replace(/\.hei[cf]$/i, '') + '.jpg', { type: 'image/jpeg' }), kind: 'jpg' as const }
+}
+
+export function Dropzone({ accept, onAdd, compact, single, camera, children }: { accept: Accept; camera?: boolean; single?: boolean; onAdd: (items: Item[]) => void; compact?: boolean; children?: ReactNode }) {
   const input = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
+  const [busy, setBusy] = useState(false)
   const [rejected, setRejected] = useState<string[]>([])
 
   const add = async (list: FileList | null) => {
-    const checked = await Promise.all([...(list ?? [])].map(async (file) => ({ file, kind: await sniff(file).catch(() => null) })))
-    const good = checked.filter((c): c is { file: File; kind: Kind } => !!c.kind && allows(accept, c.kind))
+    setBusy(true)
+    const checked: { file: File; kind: FileKind | null }[] = []
+    for (const file of [...(list ?? [])]) checked.push(await identify(file).catch(() => ({ file, kind: null })))
+    setBusy(false)
+    const good = checked.filter((c): c is { file: File; kind: FileKind } => !!c.kind && allows(accept, c.kind))
     setRejected(checked.filter((c) => !good.includes(c as never)).map((c) => (c.file.size ? c.file.name : `${c.file.name} (kosong)`)))
     if (good.length) onAdd((single ? good.slice(0, 1) : good).map((c) => ({ ...c, id: nextId++ })))
   }
@@ -33,7 +47,8 @@ export function Dropzone({ accept, onAdd, compact, single, children }: { accept:
         className={`rounded-2xl border-2 border-dashed text-center transition ${over ? 'border-primary bg-sunken' : 'border-line bg-surface'} ${compact ? 'p-3' : 'px-5 py-10 sm:py-14'}`}
       >
         {children}
-        <Button variant={compact ? 'quiet' : 'primary'} onClick={() => input.current?.click()}><Icon name="add" />{compact ? 'Tambah file' : 'Pilih file'}</Button>
+        <Button variant={compact ? 'quiet' : 'primary'} disabled={busy} onClick={() => input.current?.click()}><Icon name="add" />{busy ? 'Membaca file...' : compact ? 'Tambah file' : 'Pilih file'}</Button>
+        {camera && !compact && <label className="mt-3 ml-2 inline-flex min-h-11 items-center gap-2 rounded-lg border border-line bg-surface px-4 font-semibold"><Icon name="camera" />Ambil foto<input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => void add(e.target.files)} /></label>}
         {!compact && <p className="mt-3 text-sm text-muted">{LABEL[accept]}<span className="hidden sm:inline">, atau tarik file ke sini</span></p>}
         <input ref={input} type="file" multiple={!single} hidden accept={ACCEPT[accept]} data-testid="file" onChange={(e) => (void add(e.target.files).then(() => { e.target.value = '' }))} />
       </div>
