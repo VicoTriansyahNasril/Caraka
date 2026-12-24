@@ -1,0 +1,68 @@
+import { useEffect, useState } from 'react'
+import { Home } from './pages/Home'
+import { ToolPage } from './pages/Tool'
+import { onNativeBack, setNativeTheme } from './lib/save'
+import { TOOLS } from './tools'
+import { Logo } from './ui/Brand'
+import { Button } from './ui/controls'
+import { Icon } from './ui/Icon'
+import type { Item } from './ui/files'
+
+const route = () => location.hash.replace(/^#\/?/, '')
+const systemDark = matchMedia('(prefers-color-scheme: dark)')
+
+function useTheme() {
+  const [dark, setDark] = useState(() => (localStorage.getItem('tema') ?? (systemDark.matches ? 'dark' : 'light')) === 'dark')
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#0E1336' : '#FFF6E9')
+    void setNativeTheme(dark)
+  }, [dark])
+  return () => {
+    localStorage.setItem('tema', dark ? 'light' : 'dark')
+    setDark(!dark)
+  }
+}
+
+export function App() {
+  const [path, setPath] = useState(route)
+  // File dari halaman utama diteruskan ke alat yang dipilih.
+  const [handoff, setHandoff] = useState<Item[]>([])
+  const toggleTheme = useTheme()
+  const tool = TOOLS.find((t) => t.id === path)
+
+  useEffect(() => {
+    const onChange = () => {
+      setPath(route())
+      scrollTo(0, 0)
+    }
+    addEventListener('hashchange', onChange)
+    // Alamat bisa sudah berubah sebelum pendengar ini terpasang.
+    setPath(route())
+    return () => removeEventListener('hashchange', onChange)
+  }, [])
+
+  // Tombol kembali Android: dari alat ke halaman utama, dari halaman utama keluar.
+  useEffect(() => onNativeBack(() => {
+    if (!route()) return false
+    location.hash = '/'
+    return true
+  }), [])
+
+  useEffect(() => {
+    document.title = tool ? `${tool.title} | Caraka` : 'Caraka: olah dokumen di perangkatmu'
+    if (!tool) setHandoff([])
+  }, [tool])
+
+  return (
+    <div className="mx-auto flex min-h-[calc(100dvh-env(safe-area-inset-top))] max-w-6xl flex-col px-4 sm:px-6">
+      <header className="flex h-18 items-center justify-between">
+        <a href="#/" aria-label="Caraka, halaman utama" className="py-3"><Logo className="h-6 sm:h-7" /></a>
+        <Button variant="bare" className="w-11 px-0!" aria-label="Ganti tema terang atau gelap" onClick={toggleTheme}><Icon name="theme" /></Button>
+      </header>
+      <main className="flex-1 pb-10">
+        {tool ? <ToolPage key={tool.id} tool={tool} initial={handoff} /> : <Home onOpen={(id, items) => { setHandoff(items); location.hash = `/${id}` }} />}
+      </main>
+    </div>
+  )
+}

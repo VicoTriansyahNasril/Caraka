@@ -1,0 +1,81 @@
+@import 'tailwindcss';
+
+@font-face {
+  font-family: 'Plus Jakarta Sans Variable';
+  src: url('@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2') format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Unbounded Variable';
+  src: url('@fontsource-variable/unbounded/files/unbounded-latin-wght-normal.woff2') format('woff2');
+  font-weight: 200 900;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --bg: #fff6e9;
+  --surface: #fffcf7;
+  --sunken: #f7ead6;
+  --ink: #161c4a;
+  --muted: #565a7c;
+  --line: #e3d5bd;
+  --primary: #1f2fb8;
+  --on-primary: #fff6e9;
+  --petal: #f28c1b;
+  --letter: #1f2fb8;
+  --danger: #a8231c;
+  --good: #17603d;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0e1336;
+  --surface: #171e4c;
+  --sunken: #0a0e2a;
+  --ink: #fff6e9;
+  --muted: #b8bbda;
+  --line: #323b7a;
+  --primary: #ffb931;
+  --on-primary: #161c4a;
+  --petal: #ffb931;
+  --letter: #fff6e9;
+  --danger: #ffa79f;
+  --good: #8fdcb2;
+}
+
+@theme inline {
+  --font-sans: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+  --font-title: 'Unbounded Variable', 'Plus Jakarta Sans Variable', sans-serif;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-danger: var(--danger);
+  --color-good: var(--good);
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    @apply bg-bg font-sans text-ink antialiased;
+    min-height: 100dvh;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+    -webkit-tap-highlight-color: transparent;
+  }
+  button, label, summary, [role='button'] { @apply cursor-pointer; touch-action: manipulation; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+  /* 16px mencegah Safari iPhone memperbesar halaman saat kolom isian disentuh. */
+  input, select, textarea { font-size: 16px; }
+  input[type='range'] { accent-color: var(--primary); height: 28px; width: 100%; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+}
+
+@utility input {
+  @apply w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-ink placeholder:text-muted;
+}

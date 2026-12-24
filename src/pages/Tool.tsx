@@ -1,0 +1,139 @@
+import { useEffect, useRef, useState } from 'react'
+import { AppError, toAppError } from '../lib/errors'
+import { formatSize } from '../lib/files'
+import { runJob } from '../lib/run'
+import { saveOutputs } from '../lib/save'
+import type { Job, Result } from '../lib/worker'
+import { type Tool, problem } from '../tools'
+import { Loading } from '../ui/Brand'
+import { Alert, Button } from '../ui/controls'
+import { Icon } from '../ui/Icon'
+import { Dropzone, FileList, type Item } from '../ui/files'
+import { Options } from './Options'
+import { Stage } from './Stage'
+import { WatermarkPreview } from './WatermarkPreview'
+
+export function ToolPage({ tool, initial }: { tool: Tool; initial: Item[] }) {
+  const [items, setItems] = useState(tool.single ? initial.slice(0, 1) : initial)
+  const [job, setJob] = useState<Job>(tool.job)
+  const [active, setActive] = useState<number>()
+  const [progress, setProgress] = useState<number | null>(null)
+  const [results, setResults] = useState<Result[] | null>(null)
+  const [error, setError] = useState<AppError | null>(null)
+  const abort = useRef<AbortController>(null)
+  const top = useRef<HTMLHeadingElement>(null)
+  const shown = items.find((i) => i.id === active) ?? items[0]
+
+  useEffect(() => () => abort.current?.abort(), [])
+  useEffect(() => { if (results) top.current?.focus() }, [results])
+
+  const start = async () => {
+    const reason = problem(job, items)
+    if (reason) return setError(new AppError(reason))
+    setError(null)
+    setProgress(0)
+    abort.current = new AbortController()
+    try {
+      setResults(await runJob(job, items.map((i) => i.file), setProgress, abort.current.signal))
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') setError(toAppError(e))
+    } finally {
+      setProgress(null)
+    }
+  }
+
+  const heading = (text: string) => (
+    <div className="mb-5 flex items-center gap-2">
+      <a href="#/" aria-label="Kembali ke daftar alat" className="-ml-2 grid size-11 place-items-center rounded-lg hover:bg-sunken"><Icon name="back" /></a>
+      <h1 ref={top} tabIndex={-1} className="font-title text-2xl font-semibold outline-none">{text}</h1>
+    </div>
+  )
+
+  if (results) return (
+    <div className="mx-auto max-w-2xl">
+      {heading(results.some((r) => r.outputs.length) ? 'Selesai' : 'Belum berhasil')}
+      <Results results={results} zipName={`caraka-${tool.id}.zip`} />
+      <div className="mt-6 flex flex-wrap gap-2">
+        <Button onClick={() => setResults(null)}>Ubah pengaturan</Button>
+        <Button onClick={() => { setResults(null); setItems([]); if (tool.single) setJob(tool.job) }}>Olah file lain</Button>
+      </div>
+    </div>
+  )
+
+  return (
+    <>
+      {heading(tool.title)}
+      {!items.length ? (
+        <div className="mx-auto max-w-2xl">
+          <Dropzone accept={tool.accept} single={tool.single} onAdd={setItems} />
+          <p className="mt-4 flex items-center justify-center gap-2 text-sm text-muted"><Icon name="lock" size={18} />File tidak keluar dari perangkat ini.</p>
+        </div>
+      ) : (
+        <div className="grid items-start gap-4 lg:gap-6 lg:grid-cols-[minmax(0,1fr)_23rem]">
+          <div className="contents lg:block lg:min-w-0 lg:space-y-3">
+            {job.op === 'watermark' && <WatermarkPreview item={shown} mark={job.mark} logo={job.logo} onMove={(x, y) => setJob({ ...job, mark: { ...job.mark, x, y } })} />}
+            {tool.single && <Stage item={items[0]} job={job} onChange={setJob} />}
+            <FileList items={items} onChange={(next) => { setItems(next); if (tool.single) setJob(tool.job) }} ordered={tool.ordered} active={shown?.id} onPick={job.op === 'watermark' ? setActive : undefined} />
+            {!tool.single && <Dropzone compact accept={tool.accept} onAdd={(added) => setItems([...items, ...added])} />}
+          </div>
+          <div className="space-y-5 lg:sticky lg:top-4">
+            <Options job={job} onChange={setJob} hasPdf={items.some((i) => i.kind === 'pdf')} />
+            {/* Tombol utama selalu terjangkau jempol, di atas garis home iPhone. */}
+            <div className="sticky bottom-0 -mx-4 space-y-2 border-t border-line bg-bg px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:mx-0 sm:px-0 lg:static lg:border-0 lg:p-0">
+              {error && <Alert title={error.message}>{error.hint}</Alert>}
+              <Button variant="primary" className="w-full" onClick={start}>{tool.action}{items.length > 1 && !tool.ordered ? ` (${items.length} file)` : ''}</Button>
+            </div>
+          </div>
+        </div>
+      )}
+      {progress !== null && <Working progress={progress} onCancel={() => abort.current?.abort()} />}
+    </>
+  )
+}
+
+function Working({ progress, onCancel }: { progress: number; onCancel: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => dialog.current?.showModal(), [])
+  const percent = Math.round(progress * 100)
+  return (
+    <dialog ref={dialog} onCancel={onCancel} aria-label="Sedang memproses" className="m-auto w-72 rounded-2xl border border-line bg-bg p-6 text-center text-ink backdrop:bg-black/50">
+      <span className="inline-block"><Loading /></span>
+      <p className="mt-2 font-semibold tabular-nums" role="status">Memproses {percent}%</p>
+      <progress value={progress} max={1} className="my-4 h-2 w-full accent-primary" aria-label="Kemajuan" />
+      <Button className="w-full" onClick={onCancel}>Batal</Button>
+    </dialog>
+  )
+}
+
+function Results({ results, zipName }: { results: Result[]; zipName: string }) {
+  const [error, setError] = useState<AppError | null>(null)
+  const outputs = results.flatMap((r) => r.outputs)
+  const save = (list = outputs) => {
+    setError(null)
+    saveOutputs(list, zipName).catch((e) => setError(toAppError(e)))
+  }
+  return (
+    <div className="space-y-4">
+      {outputs.length > 0 && <Button variant="primary" className="w-full" onClick={() => save()}><Icon name="save" />{outputs.length > 1 ? `Simpan semua (${outputs.length} file, ZIP)` : 'Simpan hasil'}</Button>}
+      {error && <Alert title={error.message}>{error.hint}</Alert>}
+      <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
+        {results.flatMap((r, i) => r.error
+          ? [<li key={i} className="p-3 text-sm"><b className="block truncate">{r.source}</b><span className="font-semibold text-danger">{r.error.message}</span> {r.error.hint}</li>]
+          : r.outputs.map((o, j) => {
+            const saved = r.outputs.length === 1 ? 1 - o.data.length / r.size : 0
+            return (
+              <li key={`${i}-${j}`} className="flex items-center gap-3 py-2 pr-1 pl-3">
+                <div className="min-w-0 flex-1 text-sm">
+                  <b className="block truncate font-semibold">{o.name}</b>
+                  <span className="text-muted">{formatSize(o.data.length)}</span>
+                  {saved >= 0.01 && <span className="font-semibold text-good"> lebih kecil {Math.round(saved * 100)}% dari {formatSize(r.size)}</span>}
+                  {o.note && <span className="block text-muted">{o.note}</span>}
+                </div>
+                {outputs.length > 1 && <Button variant="bare" className="w-11 px-0!" aria-label={`Simpan ${o.name}`} onClick={() => save([o])}><Icon name="save" /></Button>}
+              </li>
+            )
+          }))}
+      </ul>
+    </div>
+  )
+}

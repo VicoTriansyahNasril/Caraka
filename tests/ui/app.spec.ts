@@ -1,0 +1,128 @@
+import { PDFDocument } from '@cantoo/pdf-lib'
+import { expect, test } from '@playwright/test'
+import { open, pdfFile, photo, run, save, watch } from './helpers'
+
+watch(test)
+
+test('file dari halaman utama diteruskan ke alat, dan alat yang tidak cocok disembunyikan', async ({ page }) => {
+  await page.getByTestId('file').setInputFiles(await photo(page, 'foto.jpg'))
+  await expect(page.getByRole('button', { name: /^PDF ke Word/ })).toHaveCount(0)
+  await page.getByRole('button', { name: /^Watermark/ }).click()
+  await expect(page.getByText('foto.jpg')).toBeVisible()
+  await page.getByText('Penuh kecil', { exact: true }).click()
+  await run(page, /^Beri watermark/)
+  expect((await save(page)).name).toBe('foto-watermark.jpg')
+})
+
+test('watermark PDF: KTP, template, dan rentang halaman yang salah', async ({ page }) => {
+  await open(page, 'watermark')
+  await page.getByTestId('file').setInputFiles(await pdfFile('ktp.pdf'))
+  await page.getByText('Lindungi KTP').click()
+  await page.getByLabel('Dokumen ini untuk apa?').fill('pendaftaran di Bank X')
+  await page.getByRole('button', { name: 'Pasang di seluruh dokumen' }).click()
+  await expect(page.getByLabel('Teks watermark')).toHaveValue(/^Hanya untuk pendaftaran di Bank X\n\d+ \w+ \d{4}$/)
+  await page.getByRole('button', { name: 'Simpan susunan ini' }).click()
+  await page.getByText('Satuan', { exact: true }).click()
+  await page.getByRole('button', { name: /^Hanya untuk/ }).click()
+  await expect(page.getByText('Penuh kecil')).toBeVisible()
+  await page.getByLabel('Halaman PDF').fill('9')
+  await page.getByRole('button', { name: /^Beri watermark/ }).click()
+  await expect(page.getByText('PDF ini punya 3 halaman.')).toBeVisible()
+  await page.getByRole('button', { name: 'Ubah pengaturan' }).click()
+  await page.getByLabel('Halaman PDF').fill('1-2')
+  await run(page, /^Beri watermark/)
+  const out = await save(page)
+  expect((await PDFDocument.load(out.data)).getPageCount()).toBe(3)
+})
+
+test('logo sebagai watermark; tanpa logo diberi tahu', async ({ page }) => {
+  await open(page, 'watermark')
+  await page.getByTestId('file').setInputFiles(await photo(page, 'a.png', 'image/png'))
+  await page.getByText('Logo', { exact: true }).click()
+  await page.getByRole('button', { name: /^Beri watermark/ }).click()
+  await expect(page.getByRole('alert')).toContainText('Pilih gambar logo dulu.')
+  await page.getByTestId('logo').setInputFiles(await photo(page, 'logo.png', 'image/png'))
+  await run(page, /^Beri watermark/)
+})
+
+test('posisi watermark bisa digeser di pratinjau', async ({ page }) => {
+  await open(page, 'watermark')
+  await page.getByTestId('file').setInputFiles(await pdfFile('geser.pdf'))
+  const canvas = page.getByRole('img', { name: /^Pratinjau/ })
+  const shot = () => canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL())
+  await expect(canvas).toBeVisible()
+  const before = await shot()
+  await canvas.click({ position: { x: 60, y: 60 } })
+  await expect.poll(shot).not.toBe(before)
+})
+
+test('kompres ke target ukuran', async ({ page }) => {
+  await open(page, 'kompres')
+  const input = await photo(page, 'besar.jpg')
+  await page.getByTestId('file').setInputFiles(input)
+  await page.getByText('Target ukuran').click()
+  await page.getByText('100 KB').click()
+  await run(page, /^Kompres/)
+  const out = await save(page)
+  expect(out.data.length).toBeLessThanOrEqual(100_000)
+  expect(input.buffer.length).toBeGreaterThan(100_000)
+})
+
+test('PDF ke Word', async ({ page }) => {
+  await open(page, 'pdf-ke-word')
+  await page.getByTestId('file').setInputFiles(await pdfFile('surat.pdf'))
+  await run(page, /^Ubah ke Word/)
+  const out = await save(page)
+  expect(out.name).toBe('surat.docx')
+  expect(out.data.subarray(0, 2).toString()).toBe('PK')
+})
+
+test('gabung mengikuti urutan, pisah menghasilkan ZIP', async ({ page }) => {
+  await open(page, 'gabung-pdf')
+  await page.getByTestId('file').setInputFiles([await pdfFile('a.pdf', 1), await pdfFile('b.pdf', 2)])
+  await page.getByRole('button', { name: 'Naikkan b.pdf' }).click()
+  await run(page, /^Gabungkan/)
+  const merged = await save(page)
+  expect(merged.name).toBe('b-gabungan.pdf')
+  expect((await PDFDocument.load(merged.data)).getPageCount()).toBe(3)
+
+  await open(page, 'pisah-pdf')
+  await page.getByTestId('file').setInputFiles(await pdfFile('c.pdf', 3))
+  await page.getByText('Pecah semua halaman').click()
+  await run(page, /^Pisahkan/)
+  expect((await save(page, /^Simpan semua \(3 file/)).name).toBe('caraka-pisah-pdf.zip')
+})
+
+test('gambar ke PDF dan ubah format', async ({ page }) => {
+  await open(page, 'gambar-ke-pdf')
+  await page.getByTestId('file').setInputFiles([await photo(page, '1.jpg'), await photo(page, '2.png', 'image/png')])
+  await run(page, /^Buat PDF/)
+  expect((await PDFDocument.load((await save(page)).data)).getPageCount()).toBe(2)
+
+  await open(page, 'ubah-format')
+  await page.getByTestId('file').setInputFiles(await photo(page, 'foto.png', 'image/png'))
+  await page.getByText(/^WebP/).click()
+  await run(page, /^Ubah format/)
+  expect((await save(page)).data.subarray(8, 12).toString()).toBe('WEBP')
+})
+
+test('satu file rusak tidak menggagalkan yang lain', async ({ page }) => {
+  await open(page, 'kompres')
+  await page.getByTestId('file').setInputFiles([await photo(page, 'baik.jpg'), { name: 'rusak.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7 rusak') }])
+  await run(page, /^Kompres/)
+  await expect(page.getByText('PDF tidak bisa dibaca, kemungkinan rusak.')).toBeVisible()
+  await expect(page.getByText('baik-kompres.jpg')).toBeVisible()
+})
+
+test('file yang tidak didukung ditolak dengan namanya', async ({ page }) => {
+  await page.getByTestId('file').setInputFiles([{ name: 'catatan.txt', mimeType: 'text/plain', buffer: Buffer.from('halo') }, { name: 'nol.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(0) }])
+  await expect(page.getByRole('alert')).toContainText('catatan.txt, nol.pdf (kosong)')
+})
+
+test('tidak ada tampilan yang melebar ke samping di setiap alat', async ({ page }) => {
+  for (const id of ['', 'watermark', 'kompres', 'pdf-ke-word', 'gabung-pdf', 'pisah-pdf', 'gambar-ke-pdf', 'ubah-format', 'atur-halaman', 'nomor-halaman', 'tanda-tangan', 'sensor', 'hapus-metadata', 'pdf-ke-gambar', 'edit-gambar']) {
+    await page.goto(`/#/${id}`)
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+    expect(overflow, id).toBeLessThanOrEqual(0)
+  }
+})

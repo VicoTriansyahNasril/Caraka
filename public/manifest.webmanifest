@@ -1,0 +1,17 @@
+{
+  "name": "Caraka",
+  "short_name": "Caraka",
+  "description": "Olah dokumen dan gambar langsung di perangkatmu.",
+  "lang": "id",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FFF6E9",
+  "theme_color": "#FFF6E9",
+  "icons": [
+    { "src": "icons/caraka-ikon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/caraka-ikon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/caraka-ikon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/caraka-ikon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
