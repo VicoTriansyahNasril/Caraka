@@ -4,6 +4,8 @@
 
 Caraka adalah aplikasi web, Android, dan iOS untuk mengolah gambar, PDF, Word, Excel, dan video: memberi watermark, mengompres, mengubah format, menyensor data pribadi, dan lainnya. Gratis, tanpa iklan, dan tanpa akun.
 
+**Buka di browser: [caraka-dokumen.vercel.app](https://caraka-dokumen.vercel.app/)**
+
 ## Kenapa Caraka dibuat
 
 KTP, ijazah, kontrak, dan slip gaji berisi data pribadi. Banyak alat dokumen online meminta file seperti itu diunggah ke server mereka. Setelah terunggah, pemiliknya tidak bisa memastikan siapa yang menyimpan, melihat, atau memakainya.
