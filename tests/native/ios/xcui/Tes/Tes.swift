@@ -39,7 +39,9 @@ final class Tes: XCTestCase {
         return false
     }
     func pilihFoto() {
-        label("Pilih file").tap(); XCTAssert(tapSystem(["Perpustakaan Foto"])); sleep(14)
+        label("Pilih file").tap(); XCTAssert(tapSystem(["Perpustakaan Foto"]))
+        // Pemilih foto iOS bisa lama menampilkan "Memuat…" saat pertama dibuka.
+        XCTAssert(app.buttons.matching(NSPredicate(format: "label IN {'Photos', 'Foto'}")).firstMatch.waitForExistence(timeout: 90), "galeri tidak terbuka"); sleep(4)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.42)).tap(); sleep(3); shot("galeri")
         _ = tapSystem(["Done", "Tambah", "Add", "Selesai"], 8)
         // Di simulator baru, iOS bisa butuh belasan detik untuk menyerahkan foto pertama.
@@ -51,8 +53,8 @@ final class Tes: XCTestCase {
     func test2FotoSampaiSimpan() {
         open("Kompres"); pilihFoto()
         proses("Kompres"); selesai()
-        // Ketukan tepat di atas "Olah file lain" tidak boleh tembus ke halaman. iOS kadang baru menutup lembar pada ketukan berikutnya.
-        let luar = label("Olah file lain").frame
+        // Ketukan di luar lembar, tepat di atas panah kembali, tidak boleh tembus ke halaman. iOS kadang baru menutup lembar pada ketukan berikutnya.
+        let luar = label("Kembali").frame; XCTAssertGreaterThan(luar.width, 0)
         for i in 1...4 {
             label("Simpan hasil").tap(); lembar(); shot("berbagi")
             for _ in 0..<3 where simpanGambar.exists {
@@ -84,6 +86,27 @@ final class Tes: XCTestCase {
         let f = app.webViews.textFields.firstMatch.exists ? app.webViews.textFields.firstMatch : app.webViews.descendants(matching: .any).matching(NSPredicate(format: "elementType IN {49, 52, 50}")).firstMatch
         f.tap(); XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 8)); sleep(2); shot("keyboard")
         XCTAssertLessThan(f.frame.maxY, app.keyboards.firstMatch.frame.minY); XCTAssertGreaterThan(f.frame.minY, 62)
+    }
+    func test7Pembuat() {
+        let nama = app.webViews.links.matching(NSPredicate(format: "label BEGINSWITH 'Vico Triansyah Nasril'")).firstMatch
+        for _ in 0..<12 where !nama.isHittable { app.swipeUp() }
+        shot("hak-cipta"); nama.tap()
+        XCTAssert(XCUIApplication(bundleIdentifier: "com.apple.mobilesafari").wait(for: .runningForeground, timeout: 30), "LinkedIn tidak terbuka di browser"); shot("linkedin")
+        app.activate(); XCTAssert(app.webViews.staticTexts["Atau mulai dari alatnya"].waitForExistence(timeout: 30))
+    }
+    func test8Sensor() {
+        open("Sensor data"); pilihFoto()
+        XCTAssert(label("Ketuk tulisan untuk menutupnya").waitForExistence(timeout: 120), "tulisan tidak terbaca")
+        let g = label("Halaman 1"), hapus = app.webViews.buttons["Hapus semua tanda"], urung = app.webViews.buttons["Urungkan"]
+        for _ in 0..<4 where !g.isHittable { app.swipeUp() }
+        let nik = CGVector(dx: 0.35, dy: 0.215)
+        XCTAssertFalse(hapus.isEnabled); g.coordinate(withNormalizedOffset: nik).tap(); sleep(1); shot("sensor-ketuk"); XCTAssert(hapus.isEnabled, "ketukan tidak menutup kata")
+        XCTAssert(urung.isHittable); urung.tap(); sleep(1); XCTAssertFalse(hapus.isEnabled, "urungkan tidak bekerja")
+        // Tekan lama lalu geser, seperti memilih teks.
+        g.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.215)).press(forDuration: 1, thenDragTo: g.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.215))); sleep(1); shot("sensor-geser"); XCTAssert(hapus.isEnabled, "tekan lama tidak memilih")
+        urung.tap(); sleep(1)
+        let lebar = g.frame.width; g.pinch(withScale: 2.5, velocity: 2); sleep(2); shot("sensor-cubit")
+        XCTAssertGreaterThan(g.frame.width, lebar * 1.5, "cubitan tidak memperbesar"); XCTAssertFalse(hapus.isEnabled, "cubitan meninggalkan kotak")
     }
     func test5Gulir() { app.swipeUp(); sleep(1); shot("digulir") }
 }

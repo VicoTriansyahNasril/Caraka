@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { type Word, findPrivate } from '../../src/lib/find'
+import { type Word, findPrivate, toSpots } from '../../src/lib/find'
 
 /** Tiap huruf selebar 10, tinggi 20. */
 const row = (y: number, ...parts: [x: number, s: string][]): Word[] => parts.map(([x, s]) => ({ s, x, y, w: s.length * 10, h: 20 }))
@@ -22,4 +22,8 @@ it('tahan salah baca OCR dan kata tambahan', () => {
 it('tidak menandai harga, tanggal, dan kolom yang berjauhan', () => {
   expect(found(row(100, [100, 'Rp1.250.000,00'], [400, '12-12-1990'], [600, 'Nomor 7']))).toEqual([])
   expect(found([...row(100, [100, '12345'], [300, '67890']), ...row(300, [100, '12345'])])).toEqual([])
+})
+it('memecah tulisan per kata, urut baca, dengan nomor baris', () => {
+  const spots = toSpots([...row(300, [100, 'Alamat']), ...row(100, [200, 'ANI CONTOH'], [100, 'Nama'])], 1000, 1000)
+  expect(spots.map((s) => [s.s, s.line, Math.round(s.x * 1000), Math.round(s.w * 1000)])).toEqual([['Nama', 0, 100, 40], ['ANI', 0, 200, 30], ['CONTOH', 0, 240, 60], ['Alamat', 1, 100, 60]])
 })

@@ -105,9 +105,9 @@ export const GUIDES: Record<string, Guide> = {
     note: 'Meredam goyangan memotong sedikit tepi gambar. Video HDR menjadi warna biasa, dan video di atas 1080p diperkecil. Biarkan halaman tetap terbuka selama proses.',
   },
   sensor: {
-    about: 'Menutup bagian rahasia dengan kotak hitam yang tidak bisa dibuka lagi. Bisa banyak file sekaligus.',
+    about: 'Menutup bagian rahasia dengan kotak warna yang tidak bisa dibuka lagi. Bisa banyak file sekaligus.',
     uses: ['Menutup NIK di setumpuk foto KTP yang tata letaknya sama', 'Menyembunyikan nomor rekening atau alamat', 'Menutup wajah orang lain di foto'],
-    steps: ['Pilih satu atau beberapa gambar atau PDF.', 'Tarik di atas bagian yang ingin ditutup, atau tekan Cari dan tandai. Posisinya bisa sama di semua file, atau diatur per file.', 'Tekan Sensor permanen, lalu simpan dan periksa hasilnya.'],
+    steps: ['Pilih satu atau beberapa gambar atau PDF.', 'Ketuk tulisan yang ingin ditutup, atau tekan lama lalu geser untuk beberapa kata. Untuk wajah atau gambar, tarik membentuk kotak. Bagian kecil bisa dicubit dulu supaya besar, dan Cari dan tandai mencarikan datanya untukmu.', 'Tekan Sensor permanen, lalu simpan dan periksa hasilnya.'],
     note: 'Pencarian otomatis bisa terlewat, terutama di foto buram, jadi selalu periksa. Data di balik kotak benar-benar dihapus. Pada PDF, semua halaman menjadi gambar.',
   },
   'password-pdf': {

@@ -1,4 +1,4 @@
-import { type PointerEvent, useEffect, useRef, useState } from 'react'
+import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { type AppError, toAppError } from '../lib/errors'
 import type { Box } from '../lib/extra'
 import { type Preview, openDoc } from '../lib/preview'
@@ -9,11 +9,12 @@ import { Alert, Button } from '../ui/controls'
 import { Icon } from '../ui/Icon'
 import type { Item } from '../ui/files'
 import { Organizer } from './Organizer'
+import { RedactCanvas } from './RedactCanvas'
 
-type Props = { item: Item; job: Job; onChange: (job: Job) => void }
+type Props = { item: Item; job: Job; onChange: (job: Job) => void; onUndo?: () => void }
 
 /** Area kerja untuk alat yang mengolah satu file secara visual. */
-export function Stage({ item, job, onChange }: Props) {
+export function Stage({ item, job, onChange, onUndo }: Props) {
   const [doc, setDoc] = useState<Preview | null>(null)
   const [error, setError] = useState<AppError | null>(null)
   useEffect(() => {
@@ -28,8 +29,18 @@ export function Stage({ item, job, onChange }: Props) {
 
   if (error) return <Alert title={error.message}>{error.hint}</Alert>
   if (!doc) return <div className="grid min-h-60 place-items-center rounded-xl border border-line bg-sunken"><Loading /></div>
+  if (job.op === 'redact') return <RedactCanvas doc={doc} file={item.file} boxes={job.boxes} color={job.color} onChange={(boxes) => onChange({ ...job, boxes })} onUndo={onUndo} />
   return job.op === 'organize' ? <Organizer doc={doc} plan={job.plan ?? []} onChange={(plan) => onChange({ ...job, plan })} /> : <PageEditor doc={doc} job={job} onChange={onChange} />
 }
+
+export const Pager = ({ page, count, onPage, children }: { page: number; count: number; onPage: (page: number) => void; children?: ReactNode }) => (
+  <div className="mt-2 flex items-center justify-center gap-2">
+    <Button className="w-11 px-0!" aria-label="Halaman sebelumnya" disabled={!page} onClick={() => onPage(page - 1)}><Icon name="left" /></Button>
+    <span className="min-w-20 text-center text-sm font-semibold tabular-nums">{page + 1} / {count}</span>
+    <Button className="w-11 px-0!" aria-label="Halaman berikutnya" disabled={page === count - 1} onClick={() => onPage(page + 1)}><Icon name="right" /></Button>
+    {children}
+  </div>
+)
 
 function PageEditor({ doc, job, onChange }: { doc: Preview; job: Job; onChange: (job: Job) => void }) {
   const [page, setPage] = useState(0)
@@ -102,7 +113,6 @@ function PageEditor({ doc, job, onChange }: { doc: Preview; job: Job; onChange: 
     setDraft(null)
     // Sentuhan tanpa tarikan diabaikan.
     if (box.w < 0.008 || box.h < 0.004) return
-    if (job.op === 'redact') onChange({ ...job, boxes: [...job.boxes, box] })
     if (job.op === 'edit') onChange({ ...job, edit: { ...job.edit, crop: { x: box.x, y: box.y, w: box.w, h: box.h } } })
   }
 
@@ -116,7 +126,6 @@ function PageEditor({ doc, job, onChange }: { doc: Preview; job: Job; onChange: 
         <div className={`relative cursor-crosshair touch-none select-none ${size ? '' : 'hidden'}`} data-testid="stage" onPointerDown={pointer} onPointerMove={pointer} onPointerUp={pointer} onPointerCancel={() => setDraft(null)}
           style={job.op === 'edit' ? { transform: `scaleX(${job.edit.flip ? -1 : 1}) rotate(${job.edit.turn}deg) scale(${job.edit.turn % 180 && size ? Math.min(size.w / size.h, size.h / size.w) : 1})` } : undefined}>
           <canvas ref={canvas} role="img" aria-label={`Halaman ${page + 1}`} className="block max-h-[55dvh] max-w-full bg-white lg:max-h-[70dvh]" />
-          {job.op === 'redact' && [...job.boxes, ...(draft ? [draft] : [])].filter((b) => b.page === page).map((b, i) => <span key={i} className="absolute bg-black" style={place(b)} />)}
           {crop && <span className="absolute border-2 border-white shadow-[0_0_0_9999px_rgb(0_0_0/0.55)]" style={place(crop)} />}
           {job.op === 'scan' && (
             <>
@@ -128,12 +137,9 @@ function PageEditor({ doc, job, onChange }: { doc: Preview; job: Job; onChange: 
         </div>
       </div>
       {doc.count > 1 && (
-        <div className="mt-2 flex items-center justify-center gap-2">
-          <Button className="w-11 px-0!" aria-label="Halaman sebelumnya" disabled={!page} onClick={() => setPage(page - 1)}><Icon name="left" /></Button>
-          <span className="min-w-20 text-center text-sm font-semibold tabular-nums">{page + 1} / {doc.count}</span>
-          <Button className="w-11 px-0!" aria-label="Halaman berikutnya" disabled={page === doc.count - 1} onClick={() => setPage(page + 1)}><Icon name="right" /></Button>
+        <Pager page={page} count={doc.count} onPage={setPage}>
           {job.op === 'sign' && job.ink && job.box.page !== page && <Button onClick={() => onChange({ ...job, box: { ...job.box, page } })}>Taruh di sini</Button>}
-        </div>
+        </Pager>
       )}
     </div>
   )

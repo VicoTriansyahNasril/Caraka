@@ -37,7 +37,7 @@ const C = {
   'perbaiki-foto': () => dim('perbaiki-foto/gelap-diperbaiki.png'),
   'excel-ke-pdf': async () => (await n('excel-ke-pdf/invoice.pdf')) === 3,
   'sensor-banyak': () => [1, 2].map((i) => { execFileSync('sips', ['-s', 'format', 'bmp', `hasil/sensor-banyak/kartu${i}-sensor.jpg`, '--out', `kartu${i}.bmp`]); const b = readFileSync(`kartu${i}.bmp`), w = b.readInt32LE(18), h = b.readInt32LE(22), px = b.readUInt16LE(28) / 8, row = Math.ceil((w * px) / 4) * 4, y = Math.round(Math.abs(h) * 0.215); return b[b.readUInt32LE(10) + (h > 0 ? h - 1 - y : y) * row + Math.round(w * 0.35) * px] < 12 }).every(Boolean),
-  'perbaiki-video': () => R('perbaiki-video/asal-diperbaiki.mp4').toString('latin1', 4, 8) === 'ftyp',
+  'perbaiki-video': () => R('perbaiki-video/klip-diperbaiki.mp4').toString('latin1', 4, 8) === 'ftyp',
   'metadata-video': () => { const b = R('metadata-video/asal-tanpa-metadata.mov'); return b.length === 14299 && !/kucing|Google|106\.8/.test(b.toString('latin1')) },
   'hapus-metadata': async () => (await pdf('hapus-metadata/meta-tanpa-metadata.pdf')).getAuthor() === undefined,
 }

@@ -46,9 +46,11 @@ function adapt(page: Page) {
 
 export const test = base.extend<{ page: Page }>({
   page: async ({}, use) => {
-    sh(`rm -rf ${SAVED}; am force-stop ${APP}; am start -W -n ${APP}/.MainActivity`)
+    const start = () => sh(`rm -rf ${SAVED}; am force-stop ${APP}; am start -W -n ${APP}/.MainActivity`)
+    start()
     const [device] = await _android.devices()
-    const view = await device.webView({ pkg: APP })
+    // Emulator yang sibuk, misalnya baru membuka browser, kadang terlambat menawarkan WebView-nya. Hanya sambungannya yang diulang, bukan tesnya.
+    const view = await device.webView({ pkg: APP }).catch(() => (start(), device.webView({ pkg: APP })))
     const page = await view.page()
     await page.getByRole('heading').first().waitFor()
     await page.evaluate(() => localStorage.clear())

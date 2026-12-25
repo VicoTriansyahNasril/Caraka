@@ -1,4 +1,5 @@
 /* Mencari data pribadi di gambar dan PDF untuk alat Sensor. Hasilnya usulan yang tetap harus diperiksa. */
+import type { PDFPageProxy } from 'pdfjs-dist'
 import type { Box } from './extra'
 import type { Kind } from './files'
 
@@ -17,18 +18,22 @@ const PATTERNS = [
 ]
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-/** `words` satu halaman, dalam satuan apa pun. Hasilnya dalam pecahan lebar dan tinggi halaman. */
-export function findPrivate(words: Word[], width: number, height: number, page: number, extra: string[] = []): Box[] {
+/** Kata dikelompokkan per baris, dari kiri ke kanan. */
+function toLines(words: Word[]) {
   const lines: Word[][] = []
   for (const w of [...words].filter((w) => w.s.trim()).sort((a, b) => a.y - b.y || a.x - b.x)) {
     const line = lines.findLast((l) => Math.abs(l[0].y + l[0].h / 2 - w.y - w.h / 2) < Math.min(l[0].h, w.h) * 0.6)
     if (line) line.push(w)
     else lines.push([w])
   }
+  return lines.map((l) => l.sort((a, b) => a.x - b.x))
+}
+
+/** `words` satu halaman, dalam satuan apa pun. Hasilnya dalam pecahan lebar dan tinggi halaman. */
+export function findPrivate(words: Word[], width: number, height: number, page: number, extra: string[] = []): Box[] {
   const custom = extra.map((t) => t.trim()).filter((t) => t.length > 1).map((t) => new RegExp(`(?<![\\p{L}\\d])${escape(t).replace(/\s+/g, '\\s+')}(?![\\p{L}\\d])`, 'giu'))
   const boxes: Box[] = []
-  for (const line of lines) {
-    line.sort((a, b) => a.x - b.x)
+  for (const line of toLines(words)) {
     let text = ''
     const at = line.map((w, i) => {
       // Celah lebar berarti kolom lain, jadi angkanya tidak disambung.
@@ -60,6 +65,49 @@ export function findPrivate(words: Word[], width: number, height: number, page: 
   return boxes
 }
 
+/** Tulisan yang memang ada di halaman PDF, tanpa OCR. */
+async function pageText(page: PDFPageProxy) {
+  const view = page.getViewport({ scale: 1 })
+  const words: Word[] = (await page.getTextContent()).items.flatMap((t) => {
+    if (!('str' in t) || !t.str.trim()) return []
+    const [x, y] = view.convertToViewportPoint(t.transform[4], t.transform[5])
+    const h = Math.hypot(t.transform[2], t.transform[3]) || t.height
+    return [{ s: t.str, x, y: y - h, w: t.width, h: h * 1.2 }]
+  })
+  return { view, words }
+}
+/** Foto dibaca OCR paling baik saat sisi pendeknya sekitar 1800 piksel. */
+async function photoCanvas(file: File) {
+  const { decode, toCanvas } = await import('./image')
+  const img = await decode(file)
+  return toCanvas(img, Math.min(2, Math.max(0.5, 1800 / Math.min(img.width, img.height))), '#fff')
+}
+
+/** Kata di satu halaman untuk dipilih dengan ketukan: urut baca, `line` nomor barisnya, letaknya pecahan lebar dan tinggi halaman. */
+export type Spot = Word & { line: number }
+export const toSpots = (words: Word[], width: number, height: number): Spot[] => {
+  // Satu potongan teks PDF bisa berisi sebaris penuh, jadi dipecah per kata menurut panjang hurufnya.
+  const single = words.flatMap((t) => [...t.s.matchAll(/\S+/g)].map((m) => ({ ...t, s: m[0], x: t.x + (t.w * m.index) / t.s.length, w: (t.w * m[0].length) / t.s.length })))
+  return toLines(single).flatMap((l, line) => l.map((w) => ({ s: w.s, line, x: w.x / width, y: w.y / height, w: w.w / width, h: w.h / height })))
+}
+export async function readPage(file: File, kind: Kind, page: number, assets: string): Promise<Spot[]> {
+  if (kind === 'pdf') {
+    const { openPdf } = await import('./pdfOpen')
+    const task = await openPdf(file, assets)
+    const { view, words } = await pageText(await (await task.promise).getPage(page + 1))
+    await task.destroy()
+    if (words.length) return toSpots(words, view.width, view.height)
+  }
+  const { openReader, readWords } = await import('./ocr')
+  const reader = await openReader('ind+eng', assets)
+  let spots: Spot[] = []
+  const scan = async (canvas: OffscreenCanvas) => { spots = toSpots(await readWords(reader, canvas), canvas.width, canvas.height) }
+  if (kind === 'pdf') await (await import('./extra')).eachPage(file, assets, 200, `${page + 1}`, scan, () => {})
+  else await scan(await photoCanvas(file))
+  await reader.terminate()
+  return spots
+}
+
 export async function findInFiles(files: { file: File; kind: Kind }[], extra: string[], assets: string, progress: Progress): Promise<Box[][]> {
   const { openReader, readWords } = await import('./ocr')
   let reader: Awaited<ReturnType<typeof openReader>> | undefined
@@ -69,24 +117,14 @@ export async function findInFiles(files: { file: File; kind: Kind }[], extra: st
     say(0)
     const boxes: Box[] = []
     const scan = async (canvas: OffscreenCanvas, page: number) => { boxes.push(...findPrivate(await readWords((reader ??= await openReader('ind+eng', assets)), canvas), canvas.width, canvas.height, page, extra)) }
-    if (kind !== 'pdf') {
-      const { decode, toCanvas } = await import('./image')
-      const img = await decode(file)
-      await scan(toCanvas(img, Math.min(2, Math.max(0.5, 1800 / Math.min(img.width, img.height))), '#fff'), 0)
-    } else {
+    if (kind !== 'pdf') await scan(await photoCanvas(file), 0)
+    else {
       const { openPdf } = await import('./pdfOpen')
       const task = await openPdf(file, assets)
       const doc = await task.promise
       const images: number[] = []
       for (let n = 0; n < doc.numPages; n++) {
-        const page = await doc.getPage(n + 1)
-        const view = page.getViewport({ scale: 1 })
-        const words: Word[] = (await page.getTextContent()).items.flatMap((t) => {
-          if (!('str' in t) || !t.str.trim()) return []
-          const [x, y] = view.convertToViewportPoint(t.transform[4], t.transform[5])
-          const h = Math.hypot(t.transform[2], t.transform[3]) || t.height
-          return [{ s: t.str, x, y: y - h, w: t.width, h: h * 1.2 }]
-        })
+        const { view, words } = await pageText(await doc.getPage(n + 1))
         if (words.length) boxes.push(...findPrivate(words, view.width, view.height, n, extra))
         else images.push(n)
         say((n + 1) / doc.numPages / (images.length ? 2 : 1))

@@ -47,7 +47,7 @@ export function watch(test: typeof Test) {
     problems = []
     page.on('pageerror', (e) => problems.push(e.message))
     page.on('console', (m) => m.type() === 'error' && !/^Button failed to load, iconName/.test(m.text()) && problems.push(m.text()))
-    page.on('request', (r) => { if (!/^(blob:|data:|http:\/\/localhost:4173\/|https:\/\/localhost\/)/.test(r.url())) problems.push(`Permintaan keluar: ${r.url()}`) })
+    page.on('request', (r) => { if (!/^(blob:|data:|android-webview-video-poster:|http:\/\/localhost:4173\/|https:\/\/localhost\/)/.test(r.url())) problems.push(`Permintaan keluar: ${r.url()}`) })
     await page.goto('/')
   })
   test.afterEach(() => expect(problems).toEqual([]))

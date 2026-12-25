@@ -9,6 +9,7 @@ test('file dari halaman utama diteruskan ke alat, dan alat yang tidak cocok dise
   await expect(page.getByRole('button', { name: /^PDF ke Word/ })).toHaveCount(0)
   await page.getByRole('button', { name: /^Watermark/ }).click()
   await expect(page.getByText('foto.jpg')).toBeVisible()
+  await page.getByLabel('Teks watermark').fill('Milik Ani')
   await page.getByText('Penuh kecil', { exact: true }).click()
   await run(page, /^Beri watermark/)
   expect((await save(page)).name).toBe('foto-watermark.jpg')
@@ -45,12 +46,35 @@ test('logo sebagai watermark; tanpa logo diberi tahu', async ({ page }) => {
   await run(page, /^Beri watermark/)
 })
 
+test('teks watermark kosong di awal dan wajib diisi', async ({ page }) => {
+  await open(page, 'watermark')
+  await page.getByTestId('file').setInputFiles(await photo(page, 'foto.jpg'))
+  const field = page.getByLabel('Teks watermark')
+  const hint = page.getByText('Tulis teksnya dulu untuk melihat watermark')
+  const go = page.getByRole('button', { name: /^Beri watermark/ })
+  await expect(field).toHaveValue('')
+  await expect(hint).toBeVisible()
+  // Spasi dan baris kosong tidak dihitung sebagai isi.
+  for (const empty of ['', '  \n ']) {
+    await field.fill(empty)
+    await go.click()
+    await expect(page.getByRole('alert')).toContainText('Teks watermark masih kosong')
+    await expect(field).toBeFocused()
+    await expect(page.getByRole('heading', { name: 'Selesai' })).toHaveCount(0)
+  }
+  await field.fill('Milik Ani')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(hint).toHaveCount(0)
+  await run(page, /^Beri watermark/)
+})
+
 test('posisi watermark bisa digeser di pratinjau', async ({ page }) => {
   await open(page, 'watermark')
   await page.getByTestId('file').setInputFiles(await pdfFile('geser.pdf'))
   const canvas = page.getByRole('img', { name: /^Pratinjau/ })
   const shot = () => canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL())
   await expect(canvas).toBeVisible()
+  await page.getByLabel('Teks watermark').fill('Geser')
   const before = await shot()
   await canvas.click({ position: { x: 60, y: 60 } })
   await expect.poll(shot).not.toBe(before)
@@ -182,4 +206,25 @@ test('logo beranimasi sekali saat dibuka, tidak saat pindah alat atau bila gerak
   await expect(page.getByRole('img', { name: 'Caraka' })).toBeVisible()
   await expect(mask).toHaveCount(0)
   expect(await count()).toBe(0)
+})
+
+test('hak cipta tampil di setiap halaman dan menuju LinkedIn', async ({ page }) => {
+  for (const id of ['', 'kompres']) {
+    await page.goto(`/#/${id}`)
+    const link = page.getByRole('link', { name: /^Vico Triansyah Nasril/ })
+    await expect(link).toBeVisible()
+    await expect(link).toHaveAttribute('href', 'https://www.linkedin.com/in/vico-triansyah-nasril/')
+    await expect(link).toHaveAttribute('rel', /noopener/)
+  }
+})
+
+test('kolom yang diisi tidak tertutup tombol utama', async ({ page }) => {
+  await open(page, 'watermark')
+  await page.getByTestId('file').setInputFiles(await pdfFile('a.pdf', 1))
+  const field = page.getByLabel('Teks watermark')
+  await field.evaluate((el: HTMLElement) => el.focus({ preventScroll: true }))
+  // Isi yang baru dimuat di atasnya mendorong kolom ke bawah.
+  await page.waitForTimeout(500)
+  await page.locator('main').evaluate((el: HTMLElement) => { scrollTo(0, 0); el.style.paddingTop = `${innerHeight / 2}px` })
+  await expect.poll(() => field.evaluate((el) => { const r = el.getBoundingClientRect(); return el === document.elementFromPoint(r.x + r.width / 2, r.bottom - 6) })).toBe(true)
 })

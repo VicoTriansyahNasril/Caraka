@@ -1,4 +1,4 @@
-import { ALL_FORMATS, BlobSource, BufferTarget, CanvasSink, Conversion, Input, Mp4OutputFormat, Output as Container, QUALITY_HIGH, WavOutputFormat, WebMOutputFormat, getFirstEncodableAudioCodec, getFirstEncodableVideoCodec } from 'mediabunny'
+import { ALL_FORMATS, BlobSource, BufferTarget, CanvasSink, Conversion, Input, Mp4OutputFormat, Output as Container, QUALITY_HIGH, WavOutputFormat, WebMOutputFormat, canEncodeVideo, getFirstEncodableAudioCodec } from 'mediabunny'
 import { type Levels, measure } from './enhance'
 import { AppError } from './errors'
 import { MAX_VIDEO, MIME, type Output, baseName, formatSize } from './files'
@@ -137,6 +137,24 @@ function painter(width: number, height: number, o: VideoFix, levels: Levels) {
 
 const unsupported = () => new AppError('Perangkat atau browser ini belum bisa mengolah video.', 'Perbarui browsernya, atau coba lewat Chrome, Edge, atau Safari 17 ke atas.')
 
+type Codec = 'avc' | 'hevc' | 'vp9' | 'vp8'
+
+/** Encoder perangkat kadang mengaku sanggup lalu gagal di tengah jalan, jadi pilihan berikutnya dicoba sebelum menyerah. */
+async function withEncoder<T>(codecs: Codec[], size: { width: number; height: number; bitrate?: number }, use: (codec: Codec, hardwareAcceleration: 'no-preference' | 'prefer-software') => Promise<T>): Promise<T> {
+  let failure: unknown
+  for (const codec of codecs) for (const mode of ['no-preference', 'prefer-software'] as const) {
+    if (!(await canEncodeVideo(codec, { ...size, hardwareAcceleration: mode }))) continue
+    try {
+      return await use(codec, mode)
+    } catch (e) {
+      if (!/EncodingError|OperationError|NotSupportedError|encod/i.test(`${(e as Error)?.name} ${(e as Error)?.message}`) || e instanceof AppError) throw e
+      console.warn(e)
+      failure = e
+    }
+  }
+  throw failure ? new AppError('Pembuat video di perangkat ini gagal bekerja.', 'Tutup aplikasi lain yang memakai video atau kamera, lalu coba lagi. Bisa juga lewat perangkat lain.') : unsupported()
+}
+
 export async function fixVideo(file: File, o: VideoFix, progress: Progress): Promise<Output> {
   if (typeof VideoDecoder === 'undefined' || typeof VideoEncoder === 'undefined') throw unsupported()
   const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS })
@@ -178,40 +196,40 @@ export async function fixVideo(file: File, o: VideoFix, progress: Progress): Pro
   const path: Plan = o.steady ? plan(steps, Math.max(1, (calm * times.length) / seconds), margin, height / width) : { zoom: 1, fixes: [] }
 
   // Tahap 2: perbaiki tiap bingkai dan simpan. Suara disalin apa adanya bila memungkinkan.
-  const paint = painter(width, height, o, levels)
-  if (!paint) throw unsupported()
-  const mp4 = await getFirstEncodableVideoCodec(['avc', 'hevc'], { width, height })
-  const codec = mp4 ?? (await getFirstEncodableVideoCodec(['vp9', 'vp8'], { width, height }))
-  if (!codec) throw unsupported()
-  const target = new BufferTarget()
-  const frame = new OffscreenCanvas(width, height)
-  const ctx = frame.getContext('2d')!
-  let [index, start] = [0, NaN]
-  const conversion = await Conversion.init({
-    input, tracks: 'primary', tags: {}, showWarnings: false,
-    output: new Container({ format: mp4 ? new Mp4OutputFormat({ fastStart: 'in-memory' }) : new WebMOutputFormat(), target }),
-    video: {
-      width, height, fit: 'fill', codec, quality: QUALITY_HIGH, forceTranscode: true, allowTransformationMetadata: false,
-      process(sample) {
-        if (Number.isNaN(start)) start = sample.timestamp - Math.max(0, times[0] ?? 0)
-        // Dicocokkan lewat waktu, karena bingkai sebelum titik awal bisa dilewati.
-        while (index + 1 < times.length && Math.abs(times[index + 1] - (sample.timestamp - start)) <= Math.abs(times[index] - (sample.timestamp - start))) index++
-        sample.draw(ctx, 0, 0, width, height)
-        return paint(frame, path.fixes[index] ?? { x: 0, y: 0, turn: 0 }, path.zoom)
+  return withEncoder(['avc', 'hevc', 'vp9', 'vp8'], { width, height }, async (codec, hardwareAcceleration) => {
+    const mp4 = codec === 'avc' || codec === 'hevc'
+    const paint = painter(width, height, o, levels)
+    if (!paint) throw unsupported()
+    const target = new BufferTarget()
+    const frame = new OffscreenCanvas(width, height)
+    const ctx = frame.getContext('2d')!
+    let [index, start] = [0, NaN]
+    const conversion = await Conversion.init({
+      input, tracks: 'primary', tags: {}, showWarnings: false,
+      output: new Container({ format: mp4 ? new Mp4OutputFormat({ fastStart: 'in-memory' }) : new WebMOutputFormat(), target }),
+      video: {
+        width, height, fit: 'fill', codec, hardwareAcceleration, quality: QUALITY_HIGH, forceTranscode: true, allowTransformationMetadata: false,
+        process(sample) {
+          if (Number.isNaN(start)) start = sample.timestamp - Math.max(0, times[0] ?? 0)
+          // Dicocokkan lewat waktu, karena bingkai sebelum titik awal bisa dilewati.
+          while (index + 1 < times.length && Math.abs(times[index + 1] - (sample.timestamp - start)) <= Math.abs(times[index] - (sample.timestamp - start))) index++
+          sample.draw(ctx, 0, 0, width, height)
+          return paint(frame, path.fixes[index] ?? { x: 0, y: 0, turn: 0 }, path.zoom)
+        },
       },
-    },
+    })
+    if (!conversion.isValid) throw unsupported()
+    conversion.onProgress = (f) => progress(readShare + f * (1 - readShare), 'Memperbaiki gambar')
+    await conversion.execute()
+    const silent = conversion.discardedTracks.some((d) => d.track.type === 'audio')
+    const notes = [
+      `${width} x ${height} piksel.`,
+      path.zoom > 1.002 && `Tepi terpotong ${Math.round((1 - 1 / path.zoom) * 100)}% untuk meredam goyangan.`,
+      o.steady && path.zoom <= 1.002 && 'Hampir tidak ada goyangan yang perlu diredam.',
+      silent && 'Suaranya tidak bisa disertakan karena formatnya tidak didukung.',
+    ]
+    return { name: `${baseName(file.name)}-diperbaiki.${mp4 ? 'mp4' : 'webm'}`, type: MIME[mp4 ? 'mp4' : 'webm'], data: new Uint8Array(target.buffer!), note: notes.filter(Boolean).join(' ') }
   })
-  if (!conversion.isValid) throw unsupported()
-  conversion.onProgress = (f) => progress(readShare + f * (1 - readShare), 'Memperbaiki gambar')
-  await conversion.execute()
-  const silent = conversion.discardedTracks.some((d) => d.track.type === 'audio')
-  const notes = [
-    `${width} x ${height} piksel.`,
-    path.zoom > 1.002 && `Tepi terpotong ${Math.round((1 - 1 / path.zoom) * 100)}% untuk meredam goyangan.`,
-    o.steady && path.zoom <= 1.002 && 'Hampir tidak ada goyangan yang perlu diredam.',
-    silent && 'Suaranya tidak bisa disertakan karena formatnya tidak didukung.',
-  ]
-  return { name: `${baseName(file.name)}-diperbaiki.${mp4 ? 'mp4' : 'webm'}`, type: MIME[mp4 ? 'mp4' : 'webm'], data: new Uint8Array(target.buffer!), note: notes.filter(Boolean).join(' ') }
 }
 
 /* ---------- Ubah format ---------- */
@@ -258,28 +276,32 @@ export async function convertVideo(file: File, to: VideoTarget, quality: 'high' 
     if (seconds > MAX_CONVERT) throw new AppError(`Video ini terlalu panjang (${Math.ceil(seconds / 60)} menit).`, `Batasnya ${MAX_CONVERT / 60} menit bila perlu dikodekan ulang. Potong videonya dulu, lalu coba lagi.`)
     if (!(await picture.track.canDecode())) throw new AppError('Jenis video ini tidak didukung di perangkat ini.', 'Coba lewat perangkat atau browser lain.')
   }
-  const codec = picture && !picture.copy ? await getFirstEncodableVideoCodec(to === 'mp4' ? ['avc', 'hevc'] : ['vp9', 'vp8'], { width: picture.width, height: picture.height, bitrate: picture.bitrate }) : null
-  if (picture && !picture.copy && !codec) throw new AppError(`Perangkat ini belum bisa membuat video ${to === 'mp4' ? 'MP4' : 'WebM'}.`, to === 'mp4' ? 'Coba lewat Chrome, Edge, atau Safari versi terbaru.' : 'Pilih MP4, atau coba lewat Chrome atau Edge.')
+  const size = picture && { width: picture.width, height: picture.height, bitrate: picture.bitrate }
+  const codecs: Codec[] = to === 'mp4' ? ['avc', 'hevc'] : ['vp9', 'vp8']
+  if (size && !picture.copy && !(await Promise.all(codecs.map((c) => canEncodeVideo(c, size)))).some(Boolean)) throw new AppError(`Perangkat ini belum bisa membuat video ${to === 'mp4' ? 'MP4' : 'WebM'}.`, to === 'mp4' ? 'Coba lewat Chrome, Edge, atau Safari versi terbaru.' : 'Pilih MP4, atau coba lewat Chrome atau Edge.')
   const audioCodec = sound && !sound.copy ? await getFirstEncodableAudioCodec(to === 'webm' ? ['opus'] : ['aac'], { bitrate: AUDIO_RATE }) : null
   // Tidak semua browser bisa membuat AAC; WAV selalu bisa, hanya lebih besar.
   const wav = to === 'm4a' && !sound!.copy && !audioCodec
-  const target = new BufferTarget()
-  const conversion = await Conversion.init({
-    input, tracks: 'primary', tags: {}, showWarnings: false,
-    output: new Container({ format: wav ? new WavOutputFormat() : to === 'webm' ? new WebMOutputFormat() : new Mp4OutputFormat({ fastStart: 'in-memory' }), target }),
-    video: !picture ? { discard: true } : picture.copy ? {} : { width: picture.width, height: picture.height, fit: 'fill', codec: codec!, bitrate: picture.bitrate, forceTranscode: true },
-    audio: wav ? { codec: 'pcm-s16' } : audioCodec ? { codec: audioCodec, bitrate: AUDIO_RATE } : {},
-  })
-  if (!conversion.isValid) throw unsupported()
-  const stage = !picture ? 'Mengambil suara' : picture.copy ? 'Menyalin video' : 'Mengubah video'
-  conversion.onProgress = (f) => progress(f, stage)
-  await conversion.execute()
-  const ext = wav ? 'wav' : to
-  const notes = [
-    picture?.copy && 'Isinya disalin, jadi mutunya tidak berubah.',
-    picture && !picture.copy && `${picture.width} x ${picture.height} piksel.`,
-    wav && 'Disimpan sebagai WAV, karena browser ini belum bisa membuat M4A.',
-    sound && conversion.discardedTracks.some((d) => d.track.type === 'audio') && 'Suaranya tidak bisa disertakan karena formatnya tidak didukung.',
-  ]
-  return { name: `${baseName(file.name)}.${ext}`, type: MIME[ext], data: new Uint8Array(target.buffer!), note: notes.filter(Boolean).join(' ') || undefined }
+  const make = async (codec?: Codec, hardwareAcceleration?: 'no-preference' | 'prefer-software'): Promise<Output> => {
+    const target = new BufferTarget()
+    const conversion = await Conversion.init({
+      input, tracks: 'primary', tags: {}, showWarnings: false,
+      output: new Container({ format: wav ? new WavOutputFormat() : to === 'webm' ? new WebMOutputFormat() : new Mp4OutputFormat({ fastStart: 'in-memory' }), target }),
+      video: !picture ? { discard: true } : picture.copy ? {} : { width: picture.width, height: picture.height, fit: 'fill', codec, hardwareAcceleration, bitrate: picture.bitrate, forceTranscode: true },
+      audio: wav ? { codec: 'pcm-s16' } : audioCodec ? { codec: audioCodec, bitrate: AUDIO_RATE } : {},
+    })
+    if (!conversion.isValid) throw unsupported()
+    const stage = !picture ? 'Mengambil suara' : picture.copy ? 'Menyalin video' : 'Mengubah video'
+    conversion.onProgress = (f) => progress(f, stage)
+    await conversion.execute()
+    const ext = wav ? 'wav' : to
+    const notes = [
+      picture?.copy && 'Isinya disalin, jadi mutunya tidak berubah.',
+      picture && !picture.copy && `${picture.width} x ${picture.height} piksel.`,
+      wav && 'Disimpan sebagai WAV, karena browser ini belum bisa membuat M4A.',
+      sound && conversion.discardedTracks.some((d) => d.track.type === 'audio') && 'Suaranya tidak bisa disertakan karena formatnya tidak didukung.',
+    ]
+    return { name: `${baseName(file.name)}.${ext}`, type: MIME[ext], data: new Uint8Array(target.buffer!), note: notes.filter(Boolean).join(' ') || undefined }
+  }
+  return size && !picture.copy ? withEncoder(codecs, size, make) : make()
 }

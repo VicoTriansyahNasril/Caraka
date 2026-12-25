@@ -7,7 +7,7 @@ type Progress = (f: number, stage?: string) => void
 const aborted = () => new DOMException('Dibatalkan', 'AbortError')
 
 /** Satu worker per pekerjaan: membatalkan berarti menghentikan worker, dan memorinya langsung dilepas. */
-function ask<K extends 'results' | 'sizes' | 'found'>(key: K, message: { job?: Job; guess?: Guess; find?: string[]; files: File[] }, onProgress: Progress, signal: AbortSignal) {
+function ask<K extends 'results' | 'sizes' | 'found' | 'spots'>(key: K, message: { job?: Job; guess?: Guess; find?: string[]; read?: number; files: File[] }, onProgress: Progress, signal: AbortSignal) {
   return new Promise<Extract<Message, Record<K, unknown>>[K]>((resolve, reject) => {
     if (signal.aborted) return reject(aborted())
     const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
@@ -71,3 +71,6 @@ export const guessSizes = (guess: Guess, files: File[], signal: AbortSignal): Pr
 
 /** Letak data pribadi di tiap file, sebagai usulan untuk alat Sensor. */
 export const findData = (files: File[], words: string[], onProgress: Progress, signal: AbortSignal) => ask('found', { find: words, files }, onProgress, signal)
+
+/** Tulisan di satu halaman beserta letaknya, supaya bisa dipilih dengan ketukan. */
+export const readSpots = (file: File, page: number, signal: AbortSignal) => ask('spots', { read: page, files: [file] }, () => {}, signal)

@@ -44,7 +44,7 @@ export function search(tools: Tool[], query: string) {
 /** Alasan pekerjaan belum bisa dijalankan, atau null bila sudah siap. */
 export function problem(job: Job, items: Item[]): string | null {
   if (!items.length) return 'Pilih file dulu.'
-  if (job.op === 'watermark' && job.mark.kind === 'text' && !job.mark.text.trim()) return 'Tulis teks watermark dulu.'
+  if (job.op === 'watermark' && job.mark.kind === 'text' && !job.mark.text.trim()) return 'Teks watermark masih kosong. Tulis dulu isinya.'
   if (job.op === 'watermark' && job.mark.kind === 'logo' && !job.logo) return 'Pilih gambar logo dulu.'
   if (job.op === 'enhance' && !job.options.denoise && !job.options.light && !job.options.sharpen) return 'Pilih minimal satu perbaikan.'
   if (job.op === 'video' && !job.options.steady && !job.options.denoise && !job.options.light && !job.options.sharpen) return 'Pilih minimal satu perbaikan.'

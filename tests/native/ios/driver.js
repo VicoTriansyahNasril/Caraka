@@ -27,7 +27,7 @@ const paper = async (name, tilt) => { const c = Object.assign(document.createEle
 const open = async (id) => { location.hash = '/'; await wait(() => document.title.startsWith('Caraka:'), 'halaman utama'); location.hash = '/' + id; await wait(() => document.title.endsWith('| Caraka') && document.querySelector('[data-testid=file]'), 'halaman ' + id); await zz(300) }
 const stage = () => wait(() => document.querySelector('[data-testid=stage]') && vis(document.querySelector('[data-testid=stage]')) && document.querySelector('[data-testid=stage]'), 'stage')
 const T = {
-  watermark: async () => { await files([FXF('surat.pdf')]); await wait(() => document.querySelector('canvas[aria-label^=Pratinjau],[role=img][aria-label^=Pratinjau]'), 'pratinjau'); await run(/^Beri watermark/); await save() },
+  watermark: async () => { await files([FXF('surat.pdf')]); await wait(() => document.querySelector('canvas[aria-label^=Pratinjau],[role=img][aria-label^=Pratinjau]'), 'pratinjau'); await fill(await label(/^Teks watermark/), 'Contoh'); await run(/^Beri watermark/); await save() },
   kompres: async () => { const c = Object.assign(document.createElement('canvas'), { width: 1200, height: 900 }), g = c.getContext('2d'); for (let i = 0; i < 6000; i++) { g.fillStyle = `hsl(${(i * 47) % 360} 60% ${30 + (i % 50)}%)`; g.fillRect((i * 97) % 1200, (i * 61) % 900, 40, 40) } await files([new File([await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.95))], 'besar.jpg')]); await text('Target ukuran'); await text('100 KB'); await run(/^Kompres/); await save() },
   'pdf-ke-word': async () => { await files([FXF('surat.pdf')]); await run(/^Ubah ke Word/); await save() },
   'gabung-pdf': async () => { await files([FXF('a.pdf'), FXF('b.pdf')]); await run(/^Gabungkan/); await save() },
@@ -48,7 +48,7 @@ const T = {
   'perbaiki-foto': async () => { await files([await paper('gelap.png', true)]); await wait(() => document.querySelector('canvas[aria-label="Sesudah diperbaiki"]'), 'pratinjau'); await run(/^Perbaiki$/); await save() },
   'excel-ke-pdf': async () => { await open('ubah-format'); await files([FXF('invoice.xlsx')]); await wait(() => /Perkiraan hasil \d/.test(document.body.innerText), 'taksiran'); await run(/^Ubah format/); await save() },
   'sensor-banyak': async () => { await open('sensor'); await files([FXF('kartu1.jpg'), FXF('kartu2.jpg')]); await stage(); await click(/^Cari dan tandai/); await wait(() => /8 bagian ditandai|7 bagian ditandai|6 bagian ditandai/.test(document.body.innerText), 'pencarian', 90000); await run(/^Sensor permanen/); await save(2) },
-  'perbaiki-video': async () => { await files([FXF('asal.mp4', 'video/mp4')]); await run(/^Perbaiki video/); await save() },
+  'perbaiki-video': async () => { await files([FXF('klip.mp4', 'video/mp4')]); await run(/^Perbaiki video/); await save() },
   'metadata-video': async () => { await open('hapus-metadata'); await files([FXF('asal.mov', 'video/quicktime')]); await run(/^Hapus metadata/); await save() },
   'hapus-metadata': async () => { await files([FXF('meta.pdf')]); await run(/^Hapus metadata/); await save() },
 }

@@ -7,6 +7,7 @@ import type { ConvertOptions, Quality, Sizes, Target } from './convert'
 import type { Enhance } from './enhance'
 import type { CompressOptions } from './image'
 import type { Box, ImageEdit, NumberStyle, PagePlan } from './extra'
+import type { Spot } from './find'
 import type { OcrOptions } from './ocr'
 import type { Look, Point } from './scan'
 import type { VideoFix } from './video'
@@ -23,7 +24,7 @@ export type Job =
   | { op: 'number'; style: NumberStyle }
   | { op: 'sign'; box: Box; ink?: Blob }
   /** `own`: kotak tiap file menurut id di daftar; `lists`: kotak menurut urutan file yang dikirim. */
-  | { op: 'redact'; boxes: Box[]; own?: Record<number, Box[]>; lists?: Box[][] }
+  | { op: 'redact'; color?: string; boxes: Box[]; own?: Record<number, Box[]>; lists?: Box[][] }
   | { op: 'toImages'; format: ImageExt; dpi: number; pages: string }
   | { op: 'edit'; edit: ImageEdit }
   | { op: 'strip' }
@@ -36,7 +37,7 @@ export type Job =
   | { op: 'convert'; to?: Target; quality: Quality; trace?: boolean }
 
 export type Result = { source: string; size: number; outputs: Output[]; error?: { message: string; hint: string } }
-export type Message = { progress: number; stage?: string } | { results: Result[] } | { sizes: Sizes } | { found: Box[][] } | { failed: { message: string; hint: string } }
+export type Message = { progress: number; stage?: string } | { results: Result[] } | { sizes: Sizes } | { found: Box[][] } | { spots: Spot[] } | { failed: { message: string; hint: string } }
 /** Menaksir ukuran hasil tanpa mengubah filenya. */
 export type Guess = { targets: Target[]; quality: Quality }
 
@@ -136,7 +137,7 @@ async function run(job: Job, files: File[], progress: Progress): Promise<Result[
         if (isVideo(seen)) return extra.stripMetadata(f, seen)
         const kind = await kindOf(f, 'any')
         if (job.op === 'sign') return extra.signFile(f, kind, job.box, job.ink!)
-        return job.op === 'redact' ? extra.redact(f, kind, job.lists?.[i] ?? job.boxes, assets, p) : extra.stripMetadata(f, kind)
+        return job.op === 'redact' ? extra.redact(f, kind, job.lists?.[i] ?? job.boxes, assets, p, job.color) : extra.stripMetadata(f, kind)
       })
     }
     case 'ocr': {
@@ -182,14 +183,15 @@ async function run(job: Job, files: File[], progress: Progress): Promise<Result[
   }
 }
 
-self.onmessage = async ({ data: { job, guess, find, files } }: MessageEvent<{ job: Job; guess?: Guess; find?: string[]; files: File[] }>) => {
+self.onmessage = async ({ data: { job, guess, find, read, files } }: MessageEvent<{ job: Job; guess?: Guess; find?: string[]; read?: number; files: File[] }>) => {
   const send = (m: Message, transfer: Transferable[] = []) => (self as unknown as Worker).postMessage(m, transfer)
-  if (find) {
+  if (find || read !== undefined) {
     try {
-      const { findInFiles } = await import('./find')
+      const { findInFiles, readPage } = await import('./find')
+      if (read !== undefined) return send({ spots: await readPage(files[0], await kindOf(files[0], 'any'), read, assets) })
       const list = []
       for (const file of files) list.push({ file, kind: await kindOf(file, 'any') })
-      return send({ found: await findInFiles(list, find, assets, (progress, stage) => send({ progress, stage })) })
+      return send({ found: await findInFiles(list, find!, assets, (progress, stage) => send({ progress, stage })) })
     } catch (e) {
       const { message, hint } = toAppError(e)
       return send({ failed: { message, hint } })

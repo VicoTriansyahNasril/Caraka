@@ -8,7 +8,7 @@ import { Icon } from '../ui/Icon'
 import { Working, type Progress } from '../ui/Working'
 import type { Item } from '../ui/files'
 
-type Redact = Extract<Job, { op: 'redact' }>
+export type Redact = Extract<Job, { op: 'redact' }>
 export const boxesOf = (job: Redact, id: number) => (job.own ? job.own[id] ?? [] : job.boxes)
 export const withBoxes = (job: Redact, id: number, boxes: Box[]): Redact => (job.own ? { ...job, own: { ...job.own, [id]: boxes } } : { ...job, boxes })
 
@@ -35,7 +35,7 @@ export function RedactStrip({ job, items, active, onPick }: { job: Redact; items
                   {urls[i.id] ? (
                     <span className="relative">
                       <img src={urls[i.id]} alt="" loading="lazy" decoding="async" className="block max-h-20 max-w-full" onLoad={(e) => { const { naturalWidth: w, naturalHeight: h } = e.currentTarget; setRatios((r) => ({ ...r, [i.id]: w / h })) }} />
-                      {boxes.map((b, n) => <span key={n} className="absolute bg-black" style={{ left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.w * 100}%`, height: `${b.h * 100}%` }} />)}
+                      {boxes.map((b, n) => <span key={n} className="absolute outline outline-primary/60" style={{ background: job.color ?? '#000', left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.w * 100}%`, height: `${b.h * 100}%` }} />)}
                     </span>
                   ) : <Icon name="pages" />}
                 </span>
@@ -50,6 +50,8 @@ export function RedactStrip({ job, items, active, onPick }: { job: Redact; items
   )
 }
 
+const COLORS = { Hitam: '#000000', Putih: '#ffffff', 'Abu-abu': '#8a8d99', Biru: '#1f2fb8' }
+
 export function RedactOptions({ job, items, active, onChange }: { job: Redact; items: Item[]; active: number; onChange: (job: Job) => void }) {
   const [words, setWords] = useState('')
   const [progress, setProgress] = useState<Progress | null>(null)
@@ -57,6 +59,7 @@ export function RedactOptions({ job, items, active, onChange }: { job: Redact; i
   const [found, setFound] = useState<string | null>(null)
   const [error, setError] = useState<AppError | null>(null)
   const boxes = boxesOf(job, active)
+  const color = job.color ?? COLORS.Hitam
   const own = () => Object.fromEntries(items.map((i) => [i.id, boxesOf(job, i.id)]))
 
   const search = async () => {
@@ -71,7 +74,7 @@ export function RedactOptions({ job, items, active, onChange }: { job: Redact; i
       const missed = lists.filter((l) => !l.length).length
       if (items.length > 1) onChange({ ...job, own: Object.fromEntries(items.map((i, n) => [i.id, [...boxesOf(job, i.id), ...lists[n]]])) })
       else onChange({ ...job, boxes: [...job.boxes, ...lists[0]] })
-      setFound(total ? `${total} bagian ditandai${missed ? `, tetapi ${missed} file tidak menemukan apa pun` : ''}. Periksa semuanya, karena pencarian bisa terlewat.` : 'Tidak ada yang ditemukan. Tandai sendiri dengan menarik di atas gambar.')
+      setFound(total ? `${total} bagian ditandai${missed ? `, tetapi ${missed} file tidak menemukan apa pun` : ''}. Periksa semuanya, karena pencarian bisa terlewat.` : 'Tidak ada yang ditemukan. Tandai sendiri di gambarnya.')
     } catch (e) {
       if ((e as Error).name !== 'AbortError') setError(toAppError(e))
     } finally {
@@ -81,7 +84,7 @@ export function RedactOptions({ job, items, active, onChange }: { job: Redact; i
 
   return (
     <>
-      <p className="text-sm text-muted">Tarik di atas bagian yang ingin ditutup. Data di baliknya benar-benar dihapus dari file hasil.{items.some((i) => i.kind === 'pdf') && ' Halaman PDF menjadi gambar, jadi teksnya tidak bisa disalin lagi.'}</p>
+      <p className="text-sm text-muted">Data di balik kotak benar-benar dihapus dari file hasil.{items.some((i) => i.kind === 'pdf') && ' Halaman PDF menjadi gambar, jadi teksnya tidak bisa disalin lagi.'}</p>
       {items.length > 1 && <Choices label="Posisi kotak" columns={2} value={job.own ? 'own' : 'same'} onChange={(v) => onChange(v === 'own' ? { ...job, own: own() } : { ...job, boxes, own: undefined })} options={[{ value: 'same', label: 'Sama di semua', hint: 'Tandai sekali saja' }, { value: 'own', label: 'Atur per file', hint: 'Geser yang berbeda' }]} />}
       <div className="space-y-3 rounded-xl border border-line bg-surface p-4">
         <Field label="Cari otomatis" hint="NIK, NPWP, telepon, email, dan nomor rekening ikut dicari. Wajah perlu ditandai sendiri."><input className="input" value={words} placeholder="Tambah kata, misalnya nama" onChange={(e) => setWords(e.target.value)} /></Field>
@@ -89,9 +92,15 @@ export function RedactOptions({ job, items, active, onChange }: { job: Redact; i
         {found && <p role="status" className="text-sm font-semibold">{found}</p>}
         {error && <Alert title={error.message}>{error.hint}</Alert>}
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        <Button disabled={!boxes.length} onClick={() => onChange(withBoxes(job, active, boxes.slice(0, -1)))}>Urungkan</Button>
-        <Button disabled={!boxes.length} onClick={() => onChange(withBoxes(job, active, []))}>Hapus kotak</Button>
+      <div className="space-y-2">
+        <fieldset>
+          <legend className="mb-1.5 text-sm font-semibold">Warna penutup</legend>
+          <div className="flex flex-wrap gap-2">
+            {Object.entries(COLORS).map(([name, value]) => <button key={value} type="button" aria-label={name} aria-pressed={color === value} onClick={() => onChange({ ...job, color: value })} style={{ background: value }} className="size-11 rounded-lg border border-line aria-pressed:outline-3 aria-pressed:outline-offset-2 aria-pressed:outline-primary" />)}
+            <label className="flex h-11 items-center gap-2 rounded-lg border border-line bg-surface pr-3 pl-1 text-sm font-semibold"><input type="color" value={color} onChange={(e) => onChange({ ...job, color: e.target.value })} className="h-9 w-10 cursor-pointer bg-transparent" />Warna lain</label>
+          </div>
+        </fieldset>
+        <p className="text-sm text-muted">Semua warna menutup sama rapatnya. Buram dan mosaik sengaja tidak ada, karena isinya kadang masih bisa ditebak.</p>
       </div>
       {progress && <Working {...progress} onCancel={() => stop?.abort()} />}
     </>

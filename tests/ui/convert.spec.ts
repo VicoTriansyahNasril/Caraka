@@ -116,12 +116,12 @@ test('file lama dan rusak dijelaskan', async ({ page }) => {
 
 test('video ke audio dan perbaiki video', async ({ page, browserName }) => {
   test.slow()
-  const clip = browserName === 'chromium' ? 'asal.webm' : 'asal.mp4'
+  const clip = browserName === 'chromium' ? 'klip.webm' : 'klip.mp4'
   await open(page, 'perbaiki-video')
   await page.getByTestId('file').setInputFiles(`tests/sampel/${clip}`)
   await run(page, /^Perbaiki video/, 40_000)
   await expect(page.getByLabel('Hasil video')).toBeVisible()
-  await expect(page.getByText(/asal-diperbaiki\.(mp4|webm)/)).toBeVisible()
+  await expect(page.getByText(/klip-diperbaiki\.(mp4|webm)/)).toBeVisible()
   await open(page, 'ubah-format')
   await page.getByTestId('file').setInputFiles('tests/sampel/asal.mov')
   await expect(page.getByRole('radio', { name: /^MP4/ })).toBeChecked()

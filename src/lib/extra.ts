@@ -105,10 +105,10 @@ export async function pdfToImages(file: File, assets: string, format: ImageExt, 
 }
 
 /** Seluruh PDF dijadikan gambar: teks, lampiran, dan objek tersembunyi dari file asli tidak ada yang terbawa. */
-export async function redact(file: File, kind: Kind, boxes: Box[], assets: string, progress: Progress): Promise<Output> {
+export async function redact(file: File, kind: Kind, boxes: Box[], assets: string, progress: Progress, color = '#000000'): Promise<Output> {
   const cover = (canvas: OffscreenCanvas, page: number) => {
     const ctx = canvas.getContext('2d')!
-    ctx.fillStyle = '#000'
+    ctx.fillStyle = color
     for (const b of boxes.filter((b) => b.page === page)) ctx.fillRect(Math.floor(b.x * canvas.width), Math.floor(b.y * canvas.height), Math.ceil(b.w * canvas.width) + 1, Math.ceil(b.h * canvas.height) + 1)
   }
   if (kind !== 'pdf') {

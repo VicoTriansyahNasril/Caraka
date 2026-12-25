@@ -28,7 +28,7 @@ Perlindungan ini berlaku selama file diolah di Caraka. Setelah hasilnya dibagika
 | Ukuran dan mutu | Kompres (tingkat atau target KB), edit gambar, perbaiki foto (noise, cahaya, ketajaman), perbaiki video (redam goyangan, noise, cahaya) |
 | Dokumen | PDF ke Word, Word ke PDF, baca teks (OCR), scan dokumen, tanda tangan |
 | PDF | Gabung, pisah, atur halaman, nomor halaman, gambar ke PDF, PDF ke gambar |
-| Privasi | Sensor permanen untuk banyak file sekaligus dengan pencarian data otomatis, hapus metadata gambar, video, dan PDF (termasuk prompt dan tanda C2PA dari AI), password (AES-256) |
+| Privasi | Sensor permanen: ketuk tulisan yang ingin ditutup, pilih warnanya, untuk banyak file sekaligus, dengan pencarian data otomatis, hapus metadata gambar, video, dan PDF (termasuk prompt dan tanda C2PA dari AI), password (AES-256) |
 
 | Dari | Bisa menjadi |
 |---|---|
@@ -95,3 +95,7 @@ React, TypeScript, Vite, Tailwind, dan Capacitor. PDF dibaca dengan pdf.js dan d
 - [docs/ARSITEKTUR.md](docs/ARSITEKTUR.md): susunan kode, keputusan teknis, keamanan, dan batasan
 - [docs/MOBILE.md](docs/MOBILE.md): build, rilis, dan tes Android serta iOS
 - [docs/PROGRES.md](docs/PROGRES.md): yang sudah selesai dan yang belum teruji
+
+## Hak cipta
+
+© 2026 [Vico Triansyah Nasril](https://www.linkedin.com/in/vico-triansyah-nasril/). Komponen pihak ketiga tetap mengikuti lisensinya masing-masing, lihat [docs/ARSITEKTUR.md](docs/ARSITEKTUR.md#lisensi-pihak-ketiga).

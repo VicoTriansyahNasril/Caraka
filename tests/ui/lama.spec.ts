@@ -32,7 +32,10 @@ test('alat pembaca PDF berjalan di WebView lama', async ({ page }) => {
   for (const [id, action] of [['pdf-ke-word', /^Ubah ke Word/], ['pdf-ke-gambar', /^Ubah ke gambar/], ['kompres', /^Kompres/], ['watermark', /^Beri watermark/]] as const) {
     await open(page, id)
     await page.getByTestId('file').setInputFiles(await pdfFile(`${id}.pdf`, 2))
-    if (id === 'watermark') await expect(page.getByRole('img', { name: /^Pratinjau/ })).toBeVisible()
+    if (id === 'watermark') {
+      await expect(page.getByRole('img', { name: /^Pratinjau/ })).toBeVisible()
+      await page.getByLabel('Teks watermark').fill('Contoh')
+    }
     await run(page, action)
   }
   await open(page, 'atur-halaman')

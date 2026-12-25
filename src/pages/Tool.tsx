@@ -16,7 +16,7 @@ import { Dropzone, FileList, type Item } from '../ui/files'
 import { ConvertOptions, TargetPicker, chosen } from './ConvertOptions'
 import { EnhancePreview } from './EnhancePreview'
 import { Options } from './Options'
-import { RedactOptions, RedactStrip, boxesOf, withBoxes } from './RedactFiles'
+import { type Redact as RedactJob, RedactOptions, RedactStrip, boxesOf, withBoxes } from './RedactFiles'
 import { Stage } from './Stage'
 import { WatermarkPreview } from './WatermarkPreview'
 
@@ -27,6 +27,7 @@ export function ToolPage({ tool, initial, to }: { tool: Tool; initial: Item[]; t
   const [progress, setProgress] = useState<Progress | null>(null)
   const [results, setResults] = useState<Result[] | null>(null)
   const [error, setError] = useState<AppError | null>(null)
+  const [past, setPast] = useState<{ job: RedactJob; active?: number }[]>([])
   const abort = useRef<AbortController>(null)
   const top = useRef<HTMLHeadingElement>(null)
   const guide = GUIDES[tool.id]
@@ -36,10 +37,27 @@ export function ToolPage({ tool, initial, to }: { tool: Tool; initial: Item[]; t
   useEffect(() => setError(null), [job, items])
   useEffect(() => { if (results) top.current?.focus() }, [results])
 
+  // Setiap perubahan tanda sensor bisa diurungkan, termasuk hasil pencarian otomatis di semua file.
+  const mark = (next: Job) => {
+    if (job.op === 'redact' && next.op === 'redact' && (next.boxes !== job.boxes || next.own !== job.own)) setPast([...past, { job, active: shown?.id }])
+    setJob(next)
+  }
+  const undo = () => {
+    const last = past.at(-1)
+    if (!last || job.op !== 'redact') return
+    setPast(past.slice(0, -1))
+    setJob({ ...last.job, color: job.color })
+    setActive(last.active)
+  }
+
   const start = async () => {
     const ready = job.op === 'convert' ? { ...job, to: chosen(job, items) } : job.op === 'redact' && job.own ? { ...job, lists: items.map((i) => job.own![i.id] ?? []) } : job
     const reason = problem(ready, items)
-    if (reason) return setError(new AppError(reason))
+    if (reason) {
+      setError(new AppError(reason))
+      // Kolom yang masih kosong langsung dibuka untuk diisi.
+      return document.querySelector<HTMLElement>('[data-needed]')?.focus()
+    }
     setError(null)
     setProgress({ value: 0 })
     abort.current = new AbortController()
@@ -60,7 +78,7 @@ export function ToolPage({ tool, initial, to }: { tool: Tool; initial: Item[]; t
     </div>
   )
 
-  const list = <FileList items={items} onChange={(next) => { setItems(next); if (tool.single || !next.length) setJob(tool.job) }} ordered={tool.ordered} active={shown?.id} onPick={/^(watermark|enhance|video|redact)$/.test(job.op) ? setActive : undefined} />
+  const list = <FileList items={items} onChange={(next) => { setItems(next); if (tool.single || !next.length) { setJob(tool.job); setPast([]) } }} ordered={tool.ordered} active={shown?.id} onPick={/^(watermark|enhance|video|redact)$/.test(job.op) ? setActive : undefined} />
   const more = !tool.single && <Dropzone compact accept={tool.accept} onAdd={(added) => setItems([...items, ...added])} />
 
   if (results) return (
@@ -69,7 +87,7 @@ export function ToolPage({ tool, initial, to }: { tool: Tool; initial: Item[]; t
       <Results results={results} zipName={`caraka-${tool.id}.zip`} />
       <div className="mt-6 flex flex-wrap gap-2">
         <Button onClick={() => setResults(null)}>Ubah pengaturan</Button>
-        <Button onClick={() => { setResults(null); setItems([]); if (tool.single || job.op === 'redact') setJob(tool.job) }}>Olah file lain</Button>
+        <Button onClick={() => { setResults(null); setItems([]); if (tool.single || job.op === 'redact') { setJob(tool.job); setPast([]) } }}>Olah file lain</Button>
       </div>
     </div>
   )
@@ -82,7 +100,7 @@ export function ToolPage({ tool, initial, to }: { tool: Tool; initial: Item[]; t
           <p className="mb-5 text-lg text-pretty">{guide.about}</p>
           {job.op === 'convert' && <TargetPicker job={job} onChange={setJob} />}
           <Dropzone accept={tool.accept} single={tool.single} camera={tool.camera} onAdd={setItems} />
-          <p className="mt-4 flex items-center justify-center gap-2 text-sm text-muted"><Icon name="lock" size={18} />File tidak keluar dari perangkat ini.</p>
+          <p className="mt-4 flex items-center justify-center gap-2 text-sm text-muted"><Icon name="lock" size={18} />File tidak keluar dari perangkat ini, dan file aslinya tidak diubah.</p>
           <div className="mt-8 rounded-2xl border border-line bg-surface p-5 sm:p-6"><Help guide={guide} /></div>
         </div>
       ) : (
@@ -91,7 +109,7 @@ export function ToolPage({ tool, initial, to }: { tool: Tool; initial: Item[]; t
             {job.op === 'watermark' && <WatermarkPreview item={shown} mark={job.mark} logo={job.logo} onMove={(x, y) => setJob({ ...job, mark: { ...job.mark, x, y } })} />}
             {job.op === 'video' && <Player file={shown.file} label={`Video asli ${shown.file.name}`} />}
             {job.op === 'enhance' && <EnhancePreview item={shown} options={job.options} />}
-            {job.op === 'redact' && <Stage key={shown.id} item={shown} job={{ ...job, boxes: boxesOf(job, shown.id) }} onChange={(next) => next.op === 'redact' && setJob(withBoxes(job, shown.id, next.boxes))} />}
+            {job.op === 'redact' && <Stage key={shown.id} item={shown} job={{ ...job, boxes: boxesOf(job, shown.id) }} onChange={(next) => next.op === 'redact' && mark(withBoxes(job, shown.id, next.boxes))} onUndo={past.length ? undo : undefined} />}
             {job.op === 'redact' && items.length > 1 && <RedactStrip job={job} items={items} active={shown.id} onPick={setActive} />}
             {tool.single && <Stage item={items[0]} job={job} onChange={setJob} />}
             {job.op === 'redact' && items.length > 1 ? (
@@ -102,7 +120,7 @@ export function ToolPage({ tool, initial, to }: { tool: Tool; initial: Item[]; t
             ) : <>{list}{more}</>}
           </div>
           <div className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-4">
-            {job.op === 'convert' ? <ConvertOptions job={job} items={items} onChange={setJob} /> : job.op === 'redact' ? <RedactOptions job={job} items={items} active={shown.id} onChange={setJob} /> : <Options job={job} onChange={setJob} hasPdf={items.some((i) => i.kind === 'pdf')} />}
+            {job.op === 'convert' ? <ConvertOptions job={job} items={items} onChange={setJob} /> : job.op === 'redact' ? <RedactOptions job={job} items={items} active={shown.id} onChange={mark} /> : <Options job={job} onChange={setJob} hasPdf={items.some((i) => i.kind === 'pdf')} />}
             <details className="group rounded-xl border border-line bg-surface lg:order-last">
               <summary className="flex min-h-11 list-none items-center justify-between px-4 font-semibold [&::-webkit-details-marker]:hidden">Cara pakai dan penjelasan<span className="transition group-open:rotate-90"><Icon name="right" size={18} /></span></summary>
               <div className="border-t border-line p-4 text-sm lg:[&>div]:grid-cols-1 lg:[&_p]:col-span-1">
@@ -156,6 +174,7 @@ function Results({ results, zipName }: { results: Result[]; zipName: string }) {
           {canSaveToDevice && <Button disabled={busy} onClick={() => void attempt(saveOutputs(outputs))}>Bagikan</Button>}
         </div>
       )}
+      {outputs.length > 0 && <p className="text-sm text-muted">Disimpan sebagai file baru. File aslimu tidak diubah.</p>}
       {movie && <Player file={movie} label="Hasil video" />}
       {picture && <img src={picture} alt={`Hasil ${outputs[0].name}`} className="checker mx-auto block max-h-[40dvh] max-w-full rounded-xl border border-line object-contain" />}
       {saved && <p role="status" className="font-semibold text-good">Tersimpan di Download/Caraka.</p>}

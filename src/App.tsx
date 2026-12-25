@@ -43,6 +43,16 @@ export function App() {
     return () => removeEventListener('hashchange', onChange)
   }, [])
 
+  // Kolom yang diisi tidak boleh berada di balik tombol utama, juga saat pratinjau yang baru dimuat mendorongnya ke bawah.
+  useEffect(() => {
+    const show = () => { if (document.activeElement?.matches('.input')) document.activeElement.scrollIntoView({ block: 'nearest' }) }
+    const later = () => setTimeout(show, 350)
+    const layout = new ResizeObserver(show)
+    layout.observe(document.body)
+    document.addEventListener('focusin', later)
+    return () => { layout.disconnect(); document.removeEventListener('focusin', later) }
+  }, [])
+
   // Tombol kembali Android: dari alat ke halaman utama, dari halaman utama keluar.
   useEffect(() => onNativeBack(() => {
     if (!route()) return false
@@ -64,6 +74,10 @@ export function App() {
       <main className="flex-1 pb-10">
         {tool ? <ToolPage key={tool.id} tool={tool} initial={handoff.items} to={handoff.to} /> : <Home onOpen={(id, items, to) => { setHandoff({ items, to }); location.hash = `/${id}` }} />}
       </main>
+      <footer className="flex flex-wrap items-center justify-center gap-x-1.5 border-t border-line pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-sm text-muted">
+        <span>© 2026</span>
+        <a href="https://www.linkedin.com/in/vico-triansyah-nasril/" target="_blank" rel="noopener noreferrer" aria-label="Vico Triansyah Nasril di LinkedIn, buka di browser" className="inline-flex min-h-11 items-center font-semibold text-ink underline decoration-line underline-offset-4 hover:decoration-primary">Vico Triansyah Nasril</a>
+      </footer>
     </div>
   )
 }

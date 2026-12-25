@@ -49,10 +49,10 @@ export function WatermarkOptions({ job, onChange, hasPdf }: Props) {
     <div className="space-y-5">
       <Choices label="Isi" value={mark.kind} onChange={(kind) => set({ kind })} options={[{ value: 'text', label: 'Teks' }, { value: 'logo', label: 'Logo' }]} />
       {mark.kind === 'text' ? (
-        <Field label="Teks watermark"><textarea className="input" rows={2} maxLength={300} value={mark.text} onChange={(e) => set({ text: e.target.value })} /></Field>
+        <Field label="Teks watermark" hint="Wajib diisi. Boleh beberapa baris."><textarea className="input" data-needed={!mark.text.trim() || undefined} placeholder="Tulis nama atau keperluanmu" rows={2} maxLength={300} value={mark.text} onChange={(e) => set({ text: e.target.value })} /></Field>
       ) : (
         <Field label="Gambar logo" hint={job.logo ? (job.logo as File).name : 'PNG transparan memberi hasil terbaik.'}>
-          <input type="file" accept="image/png,image/jpeg,image/webp" data-testid="logo" className="input file:mr-3 file:rounded-md file:border-0 file:bg-sunken file:px-3 file:py-1 file:font-semibold file:text-ink" onChange={(e) => e.target.files?.[0] && onChange({ ...job, logo: e.target.files[0] })} />
+          <input type="file" accept="image/png,image/jpeg,image/webp" data-testid="logo" data-needed={!job.logo || undefined} className="input file:mr-3 file:rounded-md file:border-0 file:bg-sunken file:px-3 file:py-1 file:font-semibold file:text-ink" onChange={(e) => e.target.files?.[0] && onChange({ ...job, logo: e.target.files[0] })} />
         </Field>
       )}
 
@@ -108,7 +108,7 @@ export function WatermarkOptions({ job, onChange, hasPdf }: Props) {
         <div className="flex flex-wrap gap-2">
           {saved.map((s, i) => (
             <span key={i} className="inline-flex max-w-full items-center rounded-lg border border-line bg-surface">
-              <button type="button" className="min-h-11 max-w-44 truncate pl-3 text-sm font-semibold" onClick={() => onChange({ ...job, mark: s.mark })}>{s.name}</button>
+              <button type="button" className="min-h-11 max-w-44 truncate pl-3 text-sm font-semibold" onClick={() => onChange({ ...job, mark: { ...s.mark, text: s.mark.text.trim() ? s.mark.text : mark.text } })}>{s.name}</button>
               <Button variant="bare" className="w-10 px-0!" aria-label={`Hapus template ${s.name}`} onClick={() => store(saved.filter((_, n) => n !== i))}><Icon name="close" size={16} /></Button>
             </span>
           ))}

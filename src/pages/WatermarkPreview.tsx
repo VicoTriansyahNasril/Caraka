@@ -55,14 +55,16 @@ export function WatermarkPreview({ item, mark, logo, onMove }: { item: Item; mar
     onMove(unit((e.clientX - box.left) / box.width), unit((e.clientY - box.top) / box.height))
   }
 
+  const empty = mark.kind === 'text' ? !mark.text.trim() : !logo
   return (
     // Di layar kecil pratinjau menempel di atas, supaya perubahan slider langsung terlihat.
     <div className="sticky top-0 z-10 -mx-4 bg-bg px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 sm:-mx-6 sm:px-6 lg:static lg:m-0 lg:p-0">
-    <div className="grid min-h-48 place-items-center rounded-xl border border-line bg-sunken p-2 lg:min-h-60 lg:p-3">
+    <div className="relative grid min-h-48 place-items-center rounded-xl border border-line bg-sunken p-2 lg:min-h-60 lg:p-3">
       {error ? <Alert title={error.message}>{error.hint}</Alert> : !page ? <Loading /> : (
         <canvas ref={canvas} role="img" aria-label={`Pratinjau watermark pada ${item.file.name}`} onPointerDown={drag} onPointerMove={drag}
           className={`max-h-[36dvh] max-w-full bg-white lg:max-h-[68dvh] ${mark.tile ? '' : 'cursor-move touch-none'}`} />
       )}
+      {page && !error && empty && <p className="pointer-events-none absolute inset-x-4 bottom-4 mx-auto w-fit rounded-lg bg-[#161c4a]/90 px-3 py-1.5 text-center text-sm font-semibold text-[#fff6e9]">{mark.kind === 'text' ? 'Tulis teksnya dulu untuk melihat watermark' : 'Pilih logonya dulu untuk melihat watermark'}</p>}
     </div>
     </div>
   )

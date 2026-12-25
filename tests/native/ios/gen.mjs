@@ -11,5 +11,5 @@ const icon = readFileSync(new URL('../../../public/icons/caraka-ikon-512.png', i
 execFileSync('sips', ['-s', 'format', 'heic', 'fx/ikon.png', '--out', 'fx/iphone.heic'])
 const cell = (t) => new TableCell({ children: [new Paragraph(t)] })
 w('laporan.docx', await Packer.toBuffer(new Document({ sections: [{ children: [new Paragraph({ heading: 'Heading1', children: [new TextRun('Laporan Panjang')] }), new Table({ rows: [new TableRow({ children: [cell('Sari'), cell('Solo')] })] }), new Paragraph({ children: [new ImageRun({ type: 'png', data: icon, transformation: { width: 200, height: 200 } })] }), ...Array.from({ length: 70 }, (_, i) => new Paragraph(`Baris nomor ${i + 1}`))] }] })))
-for (const f of ['asal.mov', 'asal.mp4', 'invoice.xlsx', 'kartu1.jpg', 'kartu2.jpg']) writeFileSync('fx/' + f, readFileSync(new URL('../../sampel/' + f, import.meta.url)))
+for (const f of ['asal.mov', 'klip.mp4', 'invoice.xlsx', 'kartu1.jpg', 'kartu2.jpg']) writeFileSync('fx/' + f, readFileSync(new URL('../../sampel/' + f, import.meta.url)))
 const out = {}; for (const f of readdirSync('fx')) out[f] = readFileSync('fx/' + f).toString('base64'); writeFileSync('fixtures.js', 'window.FX=' + JSON.stringify(out))

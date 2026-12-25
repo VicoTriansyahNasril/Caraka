@@ -142,15 +142,15 @@ test('keyboard tidak menutupi kolom yang sedang diisi', async ({ page }) => {
 
 test('kamera terbuka dari Scan dokumen, bisa dibatalkan, dan fotonya bisa diolah', async ({ page }) => {
   await open(page, 'scan')
-  await page.getByText('Ambil foto').click()
+  await page.getByText('Ambil foto', { exact: true }).click()
   await expect.poll(focus).toMatch(/camera/i)
   await page.waitForTimeout(2000)
   shot('kamera')
   key('BACK')
   await expect.poll(focus).toContain(APP)
-  await expect(page.getByText('Ambil foto')).toBeVisible()
+  await expect(page.getByText('Ambil foto', { exact: true })).toBeVisible()
 
-  await page.getByText('Ambil foto').click()
+  await page.getByText('Ambil foto', { exact: true }).click()
   await expect.poll(focus).toMatch(/camera/i)
   await page.waitForTimeout(2000)
   key('CAMERA')
@@ -167,4 +167,15 @@ test('kamera terbuka dari Scan dokumen, bisa dibatalkan, dan fotonya bisa diolah
 
 test('foto kamera dihapus saat aplikasi dibuka lagi', async ({ page: _ }) => {
   expect(sh(`ls /sdcard/Android/data/${APP}/files/Pictures`).trim()).toBe('')
+})
+
+test('nama pembuat membuka LinkedIn di luar aplikasi', async ({ page }) => {
+  // Klik biasa menunggu halaman berpindah, padahal yang terbuka adalah aplikasi lain.
+  await page.getByRole('link', { name: /^Vico Triansyah Nasril/ }).evaluate((a: HTMLElement) => { setTimeout(() => a.click(), 100) })
+  await expect.poll(focus).not.toContain(APP)
+  shot('linkedin')
+  sh(`am start -W -n ${APP}/.MainActivity`)
+  // Playwright kadang mengira halaman masih berpindah ke LinkedIn, jadi layarnya diperiksa lewat Android.
+  await expect.poll(focus).toContain(APP)
+  await expect.poll(() => sh('uiautomator dump /sdcard/u.xml > /dev/null; cat /sdcard/u.xml')).toContain('Vico Triansyah Nasril di LinkedIn')
 })

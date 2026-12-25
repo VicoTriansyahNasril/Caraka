@@ -43,6 +43,8 @@ zsh tests/native/android.sh
 
 Skrip ini membuat emulator sementara dan menghapusnya setelah selesai. Semua alat dijalankan di dalam aplikasi, lalu diuji juga simpan, berbagi, kamera, keyboard, tema, dan layar mendatar. Skrip menolak berjalan bila ada perangkat Android lain yang terhubung, karena isi `Download/Caraka` dibersihkan.
 
+Untuk memakai emulator atau HP yang sudah menyala, jalankan `PAKAI=1 zsh tests/native/android.sh`. Isi `Download/Caraka` dan pengaturan Caraka di perangkat itu akan terhapus.
+
 ## Menguji di iOS
 
 ```sh
@@ -51,3 +53,7 @@ zsh tests/native/ios/run.sh
 ```
 
 Skrip ini membuat simulator sementara dan menghapusnya setelah selesai. Semua alat dijalankan di salinan aplikasi, lalu isi file hasilnya diperiksa. Sesudah itu XCUITest menguji aplikasi asli: rotasi, galeri, menu berbagi, Simpan Gambar, kamera, keyboard, dan tema. Memotret tidak bisa diuji di simulator, jadi coba di iPhone.
+
+Untuk memakai simulator yang sudah menyala, jalankan `SIM=<udid> zsh tests/native/ios/run.sh`. UDID terlihat lewat `xcrun simctl list devices booted`. Caraka beserta datanya di simulator itu akan terhapus, dan dua foto contoh ditambahkan ke galerinya.
+
+Jalankan tes Android dan iOS bergantian. Di Mac dengan memori 8 GB, menjalankan keduanya sekaligus membuat tes gagal karena waktunya habis.

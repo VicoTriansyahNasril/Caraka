@@ -1,5 +1,5 @@
 import { type Page, expect, test } from '@playwright/test'
-import { open, photo, run, saveAll, watch } from './helpers'
+import { open, photo, run, save, saveAll, watch } from './helpers'
 
 watch(test)
 const drag = async (page: Page, [x1, y1, x2, y2]: number[]) => {
@@ -30,7 +30,7 @@ test('satu kotak berlaku untuk semua gambar, lalu bisa diatur per file', async (
   await page.locator('label', { hasText: 'Atur per file' }).click()
   await page.getByRole('button', { name: /^Periksa b\.jpg/ }).click()
   await expect(page.getByTestId('stage')).toBeVisible()
-  await page.getByRole('button', { name: 'Hapus kotak' }).click()
+  await page.getByRole('button', { name: 'Hapus semua tanda' }).click()
   await page.getByRole('button', { name: /^Sensor permanen/ }).click()
   await expect(page.getByRole('alert')).toContainText('Belum ada kotak di b.jpg')
   await drag(page, [0.6, 0.6, 0.9, 0.8])
@@ -57,4 +57,109 @@ test('data pribadi dicari dan ditandai otomatis di beberapa foto', async ({ page
     expect(await pixel(page, files[name], 0.35, 0.215), name).toBeLessThan(12)
     expect(await pixel(page, files[name], 0.05, 0.05), name).toBeGreaterThan(100)
   }
+})
+
+/** Letak titik pada gambar di layar. */
+const spot = async (page: Page, x: number, y: number) => {
+  const b = (await page.getByTestId('stage').boundingBox())!
+  return [b.x + b.width * x, b.y + b.height * y] as const
+}
+const card = async (page: Page) => {
+  await open(page, 'sensor')
+  await page.getByTestId('file').setInputFiles('tests/sampel/kartu1.jpg')
+  await expect(page.getByText(/^Ketuk tulisan untuk menutupnya/)).toBeVisible({ timeout: 90_000 })
+  await page.evaluate(() => document.querySelector('[data-testid=stage]')!.scrollIntoView({ block: 'center' }))
+}
+
+test('ketuk kata, tekan lama lalu geser, urungkan, dan warna penutup', async ({ page }) => {
+  test.setTimeout(120_000)
+  await card(page)
+  const marks = page.getByTestId('mark')
+  const undo = page.getByRole('button', { name: 'Urungkan' })
+  await expect(undo).toBeDisabled()
+  // Tombol urungkan terlihat tanpa menggulir, tepat di atas gambar.
+  expect((await undo.boundingBox())!.y).toBeLessThan((await page.getByTestId('stage').boundingBox())!.y)
+  await expect(undo).toBeInViewport()
+
+  await page.mouse.click(...(await spot(page, 0.35, 0.215)))
+  await expect(marks).toHaveCount(1)
+  await page.mouse.click(...(await spot(page, 0.35, 0.215)))
+  await expect(marks).toHaveCount(0)
+  await undo.click()
+  await expect(marks).toHaveCount(1)
+  await page.getByRole('button', { name: 'Hapus semua tanda' }).click()
+  await expect(marks).toHaveCount(0)
+  await undo.click()
+  await expect(marks).toHaveCount(1)
+
+  // Tekan lama di "NIK", lalu geser ke nomornya: satu kotak untuk satu baris.
+  await page.getByRole('button', { name: 'Hapus semua tanda' }).click()
+  await expect(marks).toHaveCount(0)
+  await page.mouse.move(...(await spot(page, 0.08, 0.215)))
+  await page.mouse.down()
+  await expect(page.getByTestId('pick')).toHaveCount(1)
+  await page.mouse.move(...(await spot(page, 0.45, 0.215)), { steps: 5 })
+  await expect(page.getByTestId('pick')).not.toHaveCount(1)
+  await page.mouse.up()
+  await expect(marks).toHaveCount(1)
+
+  // Di tempat kosong muncul petunjuk, bukan kotak.
+  await page.mouse.click(...(await spot(page, 0.5, 0.95)))
+  await expect(page.getByText(/^Tidak ada tulisan di titik itu/)).toBeVisible()
+  await expect(marks).toHaveCount(1)
+
+  await page.getByRole('button', { name: 'Putih' }).click()
+  await run(page, /^Sensor permanen/)
+  await expect(page.getByText('File aslimu tidak diubah')).toBeVisible()
+  const { name, data } = await save(page)
+  expect(name).toBe('kartu1-sensor.jpg')
+  // Seluruh baris NIK putih bersih, dari awal kata sampai nomornya.
+  for (const x of [0.07, 0.2, 0.35, 0.5]) expect(await pixel(page, data, x, 0.215)).toBeGreaterThan(250)
+})
+
+test('ketukan saat tulisan masih dibaca tidak hilang', async ({ page }) => {
+  test.setTimeout(120_000)
+  await open(page, 'sensor')
+  await page.getByTestId('file').setInputFiles('tests/sampel/kartu1.jpg')
+  await expect(page.getByRole('img', { name: 'Halaman 1' })).toBeVisible()
+  await page.mouse.click(...(await spot(page, 0.35, 0.215)))
+  await expect(page.getByTestId('mark')).toHaveCount(1, { timeout: 90_000 })
+  await expect(page.getByRole('button', { name: 'Urungkan' })).toBeEnabled()
+})
+
+test('diperbesar dulu untuk menandai bagian kecil', async ({ page, browserName }) => {
+  test.setTimeout(120_000)
+  await card(page)
+  const stage = page.getByTestId('stage')
+  const wide = (await stage.boundingBox())!.width
+  await page.getByRole('button', { name: 'Perbesar' }).click()
+  await page.getByRole('button', { name: 'Perbesar' }).click()
+  await expect.poll(async () => (await stage.boundingBox())!.width / wide).toBeCloseTo(2.56, 1)
+  const view = (await stage.locator('..').boundingBox())!
+  const [x, y] = [view.x + view.width / 2, view.y + view.height / 2]
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 26, y + 26, { steps: 4 })
+  await page.mouse.up()
+  // Kotaknya tepat di bawah jari, dan ukurannya mengikuti pembesaran.
+  const mark = (await page.getByTestId('mark').last().boundingBox())!
+  for (const [a, b] of [[mark.x, x], [mark.y, y], [mark.width, 26], [mark.height, 26]]) expect(Math.abs(a - b)).toBeLessThan(2)
+  await page.getByRole('button', { name: 'Urungkan' }).click()
+
+  await page.getByRole('button', { name: 'Perkecil' }).click()
+  await page.getByRole('button', { name: 'Perkecil' }).click()
+  await expect(page.getByRole('button', { name: 'Perkecil' })).toBeDisabled()
+  if (browserName !== 'chromium') return
+
+  // Cubit sungguhan: titik di antara dua jari tetap di tempatnya, dan tidak ada kotak yang tertinggal.
+  const cdp = await page.context().newCDPSession(page)
+  const [cx, cy] = await spot(page, 0.3, 0.4)
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', far?: number) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: far ? [{ x: cx - far, y: cy, id: 0 }, { x: cx + far, y: cy, id: 1 }] : [] })
+  await touch('touchStart', 20)
+  for (const far of [30, 40, 50, 60]) await touch('touchMove', far)
+  await touch('touchEnd')
+  const after = (await stage.boundingBox())!
+  expect(after.width / wide).toBeCloseTo(3, 1)
+  expect(Math.abs(after.x + after.width * 0.3 - cx)).toBeLessThan(3)
+  await expect(page.getByTestId('mark')).toHaveCount(0)
 })

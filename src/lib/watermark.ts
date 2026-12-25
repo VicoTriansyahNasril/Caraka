@@ -23,7 +23,7 @@ export type Watermark = {
 }
 
 export const defaultWatermark: Watermark = {
-  kind: 'text', text: 'Caraka', font: 'Plus Jakarta Sans Variable', color: '#1F2FB8', size: 10, opacity: 0.35, rotate: -30,
+  kind: 'text', text: '', font: 'Plus Jakarta Sans Variable', color: '#1F2FB8', size: 10, opacity: 0.35, rotate: -30,
   tile: false, gap: 1.6, stagger: true, outline: false, frame: false, x: 0.5, y: 0.5,
 }
 

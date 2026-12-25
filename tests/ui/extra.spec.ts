@@ -201,7 +201,7 @@ test('perbaiki foto: noise berkurang, foto gelap lebih terang', async ({ page })
 
 test('penjelasan alat tampil sebelum dan sesudah file dipilih', async ({ page }) => {
   await open(page, 'sensor')
-  await expect(page.getByText('Menutup bagian rahasia dengan kotak hitam yang tidak bisa dibuka lagi.')).toBeVisible()
+  await expect(page.getByText('Menutup bagian rahasia dengan kotak warna yang tidak bisa dibuka lagi.')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Berguna untuk' })).toBeVisible()
   await page.getByTestId('file').setInputFiles(await pdfFile('surat.pdf', 1))
   await expect(page.getByRole('heading', { name: 'Cara pakai' })).toBeHidden()

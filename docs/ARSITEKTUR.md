@@ -31,7 +31,8 @@ Membatalkan pekerjaan berarti menghentikan worker-nya, sehingga memori langsung 
 | `src/lib/convert.ts` | Ubah format: daftar tujuan tiap jenis file, konversi di worker, dan taksiran ukuran |
 | `src/lib/office.ts`, `xlsxRead.ts`, `sheet.ts` | Excel dan CSV: baca isi dan gaya sel, tata halaman, tulis `.xlsx` dan `.csv` |
 | `src/lib/video.ts`, `motion.ts` | Perbaiki dan ubah format video; `motion.ts` menghitung goyangan kamera |
-| `src/lib/find.ts` | Mencari NIK, NPWP, telepon, email, dan rekening untuk alat Sensor |
+| `src/lib/find.ts` | Mencari NIK, NPWP, telepon, email, dan rekening untuk alat Sensor, serta letak tiap kata untuk dipilih dengan ketukan |
+| `src/pages/RedactCanvas.tsx` | Kanvas Sensor: ketuk kata, tekan lama lalu geser, kotak bebas, cubit untuk memperbesar |
 | `src/lib/eta.ts`, `src/ui/Working.tsx` | Layar tunggu dengan perkiraan sisa waktu |
 | `src/lib/errors.ts` | Pesan kesalahan: apa yang terjadi dan apa yang bisa dilakukan |
 | `public/tema.js` | Memasang tema sebelum halaman digambar, supaya tidak ada kilatan terang |
@@ -42,6 +43,8 @@ Membatalkan pekerjaan berarti menghentikan worker-nya, sehingga memori langsung 
 - **PDF ke Word mengutamakan mudah diedit**, bukan kemiripan piksel: paragraf, daftar, dan tabel Word asli.
 - **Kompres PDF hanya menulis ulang gambarnya.** Teks tetap teks. MuPDF dan Ghostscript tidak dipakai karena lisensi AGPL.
 - **Sensor PDF mengubah semua halaman menjadi gambar.** Menutup teks dengan kotak saja masih menyisakan data aslinya di dalam file.
+- **Penutup sensor selalu warna penuh.** Buram dan mosaik tidak disediakan karena isinya kadang masih bisa ditebak.
+- **File asli tidak pernah ditimpa.** Semua alat menghasilkan file baru; di Android, nama yang sudah ada diberi nomor oleh sistem.
 - **Sensor otomatis hanya memberi usulan.** Kotaknya harus diperiksa pengguna, dan file tanpa kotak menahan proses supaya tidak ada yang lolos tanpa disadari.
 - **Taksiran ukuran berasal dari percobaan nyata.** Gambar dikodekan sebagian, dokumen kecil dibuat penuh di belakang layar. Bila tidak bisa ditaksir, aplikasi mengatakannya.
 - **Perkiraan waktu dihitung dari kecepatan yang terjadi**, dan tidak ditampilkan sebelum datanya cukup.

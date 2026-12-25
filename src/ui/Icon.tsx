@@ -14,6 +14,8 @@ const PATHS = {
   crop: 'M6 2v16h16M2 6h16v16',
   strip: 'M12 21s7-6.500 7-12A7 7 0 0 0 7 4.200M5 8.500C5 14.500 12 21 12 21M3 3l18 18',
   rotate: 'M20 11a8 8 0 1 0-2.300 6.300M20 5v6h-6',
+  undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
+  minus: 'M5 12h14',
   left: 'M15 5l-7 7 7 7',
   right: 'M9 5l7 7-7 7',
   ocr: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 9h8M12 9v7',
