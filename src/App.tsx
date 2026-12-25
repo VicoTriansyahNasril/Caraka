@@ -6,6 +6,7 @@ import { TOOLS } from './tools'
 import { Logo } from './ui/Brand'
 import { Button } from './ui/controls'
 import { Icon } from './ui/Icon'
+import type { Target } from './lib/convert'
 import type { Item } from './ui/files'
 
 const route = () => location.hash.replace(/^#\/?/, '')
@@ -27,7 +28,7 @@ function useTheme() {
 export function App() {
   const [path, setPath] = useState(route)
   // File dari halaman utama diteruskan ke alat yang dipilih.
-  const [handoff, setHandoff] = useState<Item[]>([])
+  const [handoff, setHandoff] = useState<{ items: Item[]; to?: Target }>({ items: [] })
   const toggleTheme = useTheme()
   const tool = TOOLS.find((t) => t.id === path)
 
@@ -51,7 +52,7 @@ export function App() {
 
   useEffect(() => {
     document.title = tool ? `${tool.title} | Caraka` : 'Caraka: olah dokumen di perangkatmu'
-    if (!tool) setHandoff([])
+    if (!tool) setHandoff({ items: [] })
   }, [tool])
 
   return (
@@ -61,7 +62,7 @@ export function App() {
         <Button variant="bare" className="w-11 px-0!" aria-label="Ganti tema terang atau gelap" onClick={toggleTheme}><Icon name="theme" /></Button>
       </header>
       <main className="flex-1 pb-10">
-        {tool ? <ToolPage key={tool.id} tool={tool} initial={handoff} /> : <Home onOpen={(id, items) => { setHandoff(items); location.hash = `/${id}` }} />}
+        {tool ? <ToolPage key={tool.id} tool={tool} initial={handoff.items} to={handoff.to} /> : <Home onOpen={(id, items, to) => { setHandoff({ items, to }); location.hash = `/${id}` }} />}
       </main>
     </div>
   )

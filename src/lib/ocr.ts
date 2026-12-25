@@ -51,16 +51,26 @@ async function searchable(pages: Scan[]) {
   return save(doc)
 }
 
-export async function ocr(file: File, kind: Kind, options: OcrOptions, assets: string, progress: Progress): Promise<Output> {
+export function openReader(lang: string, assets: string, onRead: (f: number) => void = () => {}) {
   const base = new URL('../ocr', assets).href
-  let page = 0
-  let total = 1
-  const reader = await createWorker(options.lang, 1, {
+  return createWorker(lang, 1, {
     workerPath: `${base}/worker.min.js`, corePath: base, langPath: base, workerBlobURL: false, gzip: false, cacheMethod: 'none',
-    logger: (m) => m.status === 'recognizing text' && progress((page + m.progress) / total),
+    logger: (m) => m.status === 'recognizing text' && onRead(m.progress),
   }).catch(() => {
     throw new AppError('Data pembaca teks (OCR) gagal dimuat.', 'Pemakaian pertama di web memerlukan koneksi internet. Setelah itu bisa dipakai offline.')
   })
+}
+
+/** Tiap kata beserta letaknya dalam piksel. Kata yang meragukan tetap ikut, karena melewatkan data lebih buruk. */
+export async function readWords(reader: Reader, canvas: OffscreenCanvas) {
+  const { data } = await reader.recognize(await canvas.convertToBlob({ type: MIME.png }), {}, { blocks: true })
+  return (data.blocks ?? []).flatMap((b) => b.paragraphs.flatMap((p) => p.lines.flatMap((l) => l.words))).map(({ text, bbox }) => ({ s: text, x: bbox.x0, y: bbox.y0, w: bbox.x1 - bbox.x0, h: bbox.y1 - bbox.y0 }))
+}
+
+export async function ocr(file: File, kind: Kind, options: OcrOptions, assets: string, progress: Progress): Promise<Output> {
+  let page = 0
+  let total = 1
+  const reader = await openReader(options.lang, assets, (f) => progress((page + f) / total))
   const pages: Scan[] = []
   const add = async (canvas: OffscreenCanvas, size: { w: number; h: number }) => {
     pages.push(await read(reader, canvas, size.w, size.h))

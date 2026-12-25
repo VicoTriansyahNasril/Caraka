@@ -46,11 +46,14 @@ const T = {
   sensor: async () => { await files([FXF('surat.pdf')]); await drag(await stage(), [0.05, 0.08], [0.6, 0.16]); await run(/^Sensor permanen/); await save() },
   'password-pdf': async () => { await files([FXF('b.pdf')]); await fill(await label(/Password baru/), 'Rahasia#1'); await run(/^Terapkan password/); await save() },
   'perbaiki-foto': async () => { await files([await paper('gelap.png', true)]); await wait(() => document.querySelector('canvas[aria-label="Sesudah diperbaiki"]'), 'pratinjau'); await run(/^Perbaiki$/); await save() },
+  'excel-ke-pdf': async () => { await open('ubah-format'); await files([FXF('invoice.xlsx')]); await wait(() => /Perkiraan hasil \d/.test(document.body.innerText), 'taksiran'); await run(/^Ubah format/); await save() },
+  'sensor-banyak': async () => { await open('sensor'); await files([FXF('kartu1.jpg'), FXF('kartu2.jpg')]); await stage(); await click(/^Cari dan tandai/); await wait(() => /8 bagian ditandai|7 bagian ditandai|6 bagian ditandai/.test(document.body.innerText), 'pencarian', 90000); await run(/^Sensor permanen/); await save(2) },
+  'perbaiki-video': async () => { await files([FXF('asal.mp4', 'video/mp4')]); await run(/^Perbaiki video/); await save() },
   'metadata-video': async () => { await open('hapus-metadata'); await files([FXF('asal.mov', 'video/quicktime')]); await run(/^Hapus metadata/); await save() },
   'hapus-metadata': async () => { await files([FXF('meta.pdf')]); await run(/^Hapus metadata/); await save() },
 }
 const write = (done) => native('Filesystem', 'writeFile', { path: 'hasil/hasil.json', directory: 'DOCUMENTS', recursive: true, encoding: 'utf8', data: JSON.stringify({ done, ua: navigator.userAgent, results, hashes, log }) })
 ;(async () => { await zz(2500); const only = window.ONLY
-  for (const [id, f] of Object.entries(T)) { if (only && !only.includes(id)) continue; tool = id; const t = performance.now(), from = log.length; try { if (id !== 'baca-teks-pdf' && id !== 'metadata-video') await open(id); await f(); results.push({ id, ok: true, saved, ms: Math.round(performance.now() - t) }) } catch (e) { results.push({ id, ok: false, error: String(e.message || e), ms: Math.round(performance.now() - t) }) } results.at(-1).log = log.slice(from).filter(([k, m]) => k !== 'log' && !/OS-PLUG-FILE/.test(m)); await write(false) }
+  for (const [id, f] of Object.entries(T)) { if (only && !only.includes(id)) continue; tool = id; const t = performance.now(), from = log.length; try { if (!['baca-teks-pdf', 'metadata-video', 'excel-ke-pdf', 'sensor-banyak'].includes(id)) await open(id); await f(); results.push({ id, ok: true, saved, ms: Math.round(performance.now() - t) }) } catch (e) { results.push({ id, ok: false, error: String(e.message || e), ms: Math.round(performance.now() - t) }) } results.at(-1).log = log.slice(from).filter(([k, m]) => k !== 'log' && !/OS-PLUG-FILE/.test(m)); await write(false) }
   await write(true); document.title = 'SELESAI' })()
 })()

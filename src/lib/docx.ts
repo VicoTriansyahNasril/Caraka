@@ -56,7 +56,8 @@ export async function writeDocx(doc: Doc): Promise<Bytes> {
         children: row.map((c) => {
           const width = b.cols.slice(c.col, c.col + c.colspan).reduce((x, y) => x + y, 0)
           const children = render(c.blocks, width - 10, 1)
-          return new TableCell({ columnSpan: c.colspan, rowSpan: c.rowspan, shading: shading(c.shade), width: { size: twip(width), type: WidthType.DXA }, margins: { left: 90, right: 90, top: 40, bottom: 40 }, children: children.length ? children : [new Paragraph('')] })
+          const edge = (side: 'top' | 'right' | 'bottom' | 'left') => (c.edges![side] ? { ...LINE, color: c.edges![side]! } : NO_LINE)
+          return new TableCell({ borders: c.edges && { top: edge('top'), right: edge('right'), bottom: edge('bottom'), left: edge('left') }, columnSpan: c.colspan, rowSpan: c.rowspan, shading: shading(c.shade), width: { size: twip(width), type: WidthType.DXA }, margins: { left: 90, right: 90, top: 40, bottom: 40 }, children: children.length ? children : [new Paragraph('')] })
         }),
       })),
     })
@@ -94,7 +95,8 @@ export async function writeDocx(doc: Doc): Promise<Bytes> {
   return new Uint8Array(await (await Packer.toBlob(file)).arrayBuffer())
 }
 
-export async function pdfToDocx(file: File, assets: string, progress: (f: number) => void): Promise<Output> {
+/** Isi PDF sebagai paragraf, tabel, dan gambar, beserta catatan tentang yang tidak terbawa. */
+export async function pdfContent(file: File, assets: string, progress: (f: number) => void) {
   const { pages, slanted, scanned, lost } = await readPdf(file, assets, (f) => progress(f * 0.9))
   if (scanned === pages.length)
     throw new AppError('PDF ini hasil scan, jadi tidak ada teks yang bisa diambil.', 'Isinya berupa foto halaman. Pakai alat Baca teks (OCR) dan pilih hasil Word.')
@@ -105,5 +107,10 @@ export async function pdfToDocx(file: File, assets: string, progress: (f: number
     lost && `${lost} gambar tidak bisa dibaca dan dilewati.`,
     slanted && `${slanted} teks miring (biasanya watermark) dilewati.`,
   ].filter(Boolean)
-  return { name: `${baseName(file.name)}.docx`, type: MIME.docx, data: await writeDocx(buildDoc(pages)), note: notes.join(' ') || undefined }
+  return { doc: buildDoc(pages), note: notes.join(' ') || undefined }
+}
+
+export async function pdfToDocx(file: File, assets: string, progress: (f: number) => void): Promise<Output> {
+  const { doc, note } = await pdfContent(file, assets, progress)
+  return { name: `${baseName(file.name)}.docx`, type: MIME.docx, data: await writeDocx(doc), note }
 }

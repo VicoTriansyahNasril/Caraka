@@ -2,7 +2,7 @@
 
 **Dokumenmu diolah, tetap di perangkatmu.**
 
-Caraka adalah aplikasi web, Android, dan iOS untuk mengolah gambar, PDF, dan Word: memberi watermark, mengompres, mengubah PDF ke Word, dan lainnya. Gratis, tanpa iklan, dan tanpa akun.
+Caraka adalah aplikasi web, Android, dan iOS untuk mengolah gambar, PDF, Word, Excel, dan video: memberi watermark, mengompres, mengubah format, menyensor data pribadi, dan lainnya. Gratis, tanpa iklan, dan tanpa akun.
 
 ## Kenapa Caraka dibuat
 
@@ -24,12 +24,22 @@ Perlindungan ini berlaku selama file diolah di Caraka. Setelah hasilnya dibagika
 | Kelompok | Alat |
 |---|---|
 | Watermark | Teks atau gambar, satuan, penuh kecil atau besar, pojok, stempel, khusus KTP, template |
-| Ukuran dan format | Kompres (tingkat atau target KB), ubah format, edit gambar, perbaiki foto (kurangi noise, cahaya, ketajaman) |
+| Ubah format | Jenis file dikenali sendiri, dengan perkiraan ukuran hasil. Lihat tabel di bawah |
+| Ukuran dan mutu | Kompres (tingkat atau target KB), edit gambar, perbaiki foto (noise, cahaya, ketajaman), perbaiki video (redam goyangan, noise, cahaya) |
 | Dokumen | PDF ke Word, Word ke PDF, baca teks (OCR), scan dokumen, tanda tangan |
 | PDF | Gabung, pisah, atur halaman, nomor halaman, gambar ke PDF, PDF ke gambar |
-| Privasi | Sensor permanen, hapus metadata gambar, video, dan PDF (termasuk prompt dan tanda C2PA dari AI), password (AES-256) |
+| Privasi | Sensor permanen untuk banyak file sekaligus dengan pencarian data otomatis, hapus metadata gambar, video, dan PDF (termasuk prompt dan tanda C2PA dari AI), password (AES-256) |
 
-File yang diterima: PDF, JPG, PNG, WebP, HEIC, dan DOCX. Hapus metadata juga menerima video MP4, MOV, WebM, dan MKV. Batasan tiap alat ada di [docs/ARSITEKTUR.md](docs/ARSITEKTUR.md#batasan).
+| Dari | Bisa menjadi |
+|---|---|
+| Excel (.xlsx) | PDF, Word, CSV, JPG, PNG, WebP |
+| CSV | Excel, PDF, Word, JPG, PNG, WebP |
+| Word (.docx) | PDF, teks, JPG, PNG, WebP |
+| PDF | Word, Excel, teks, JPG, PNG, WebP |
+| JPG, PNG, WebP, HEIC, SVG, GIF, BMP, AVIF | JPG, PNG, WebP, SVG, BMP, PDF |
+| MP4, MOV, WebM, MKV | MP4, WebM, audio |
+
+Format lama `.doc` dan `.xls` perlu disimpan ulang dulu sebagai `.docx` atau `.xlsx`. Batasan tiap alat ada di [docs/ARSITEKTUR.md](docs/ARSITEKTUR.md#batasan).
 
 ## Menjalankan web
 
@@ -78,7 +88,7 @@ zsh tests/native/ios/run.sh          # aplikasi iOS di simulator sementara
 
 ## Teknologi
 
-React, TypeScript, Vite, Tailwind, dan Capacitor. PDF dibaca dengan pdf.js dan ditulis dengan pdf-lib, file Word dibuat dengan docx, dan OCR memakai Tesseract. Semuanya berjalan di perangkat dan disertakan dalam aplikasi, tanpa CDN.
+React, TypeScript, Vite, Tailwind, dan Capacitor. PDF dibaca dengan pdf.js dan ditulis dengan pdf-lib, file Word dibuat dengan docx, OCR memakai Tesseract, dan video diolah dengan WebCodecs lewat mediabunny. Semuanya berjalan di perangkat dan disertakan dalam aplikasi, tanpa CDN.
 
 ## Dokumentasi
 

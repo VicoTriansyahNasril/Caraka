@@ -47,6 +47,20 @@ export function Options({ job, onChange, hasPdf }: Props) {
         </>
       )
     }
+    case 'video': {
+      const set = (o: Partial<typeof job.options>) => onChange({ ...job, options: { ...job.options, ...o } })
+      return (
+        <>
+          <Choices label="Redam goyangan" columns={2} value={job.options.steady} onChange={(steady) => set({ steady })} options={[{ value: 0, label: 'Tidak' }, { value: 1, label: 'Ringan', hint: 'Tepi terpotong sedikit' }, { value: 2, label: 'Sedang', hint: 'Untuk rekaman tangan' }, { value: 3, label: 'Kuat', hint: 'Untuk sambil berjalan' }]} />
+          <Choices label="Kurangi noise" columns={4} value={job.options.denoise} onChange={(denoise) => set({ denoise })} options={[{ value: 0, label: 'Tidak' }, { value: 1, label: 'Ringan' }, { value: 2, label: 'Sedang' }, { value: 3, label: 'Kuat' }]} />
+          <div>
+            <Toggle label="Perbaiki cahaya dan kontras" checked={job.options.light} onChange={(light) => set({ light })} />
+            <Toggle label="Pertajam" checked={job.options.sharpen} onChange={(sharpen) => set({ sharpen })} />
+          </div>
+          <p className="text-sm text-muted">Maksimal 3 menit per video, dengan hasil sampai 1080p. Waktunya tergantung panjang video dan kecepatan perangkatmu.</p>
+        </>
+      )
+    }
     case 'word':
       return <p className="text-sm text-muted">Paragraf, daftar, tabel bergaris, dan gambar menjadi isi Word biasa yang bisa diedit. Tata letak yang rumit bisa sedikit bergeser.</p>
     case 'merge':
@@ -92,13 +106,6 @@ export function Options({ job, onChange, hasPdf }: Props) {
           <p className="text-sm text-muted">Sentuh atau geser di pratinjau untuk memindahkannya. Ini gambar tanda tangan, bukan tanda tangan elektronik tersertifikasi.</p>
         </>
       )
-    case 'redact':
-      return (
-        <>
-          <p className="text-sm text-muted">Tarik di atas bagian yang ingin ditutup. Data di baliknya benar-benar dihapus dari file hasil.{hasPdf && ' Halaman PDF menjadi gambar, jadi teksnya tidak bisa disalin lagi.'}</p>
-          <Button className="w-full" disabled={!job.boxes.length} onClick={() => onChange({ ...job, boxes: job.boxes.slice(0, -1) })}>Urungkan kotak terakhir</Button>
-        </>
-      )
     case 'strip':
       return (
         <div className="space-y-2 text-sm text-muted">
@@ -130,6 +137,9 @@ export function Options({ job, onChange, hasPdf }: Props) {
         </>
       )
     }
+    case 'convert':
+    case 'redact':
+      return null
     case 'fromWord':
       return <p className="text-sm text-muted">Teks, tabel, daftar, dan gambar dipertahankan. Font diganti yang paling mirip, jadi pemotongan halaman bisa sedikit berbeda dari Microsoft Word.</p>
     case 'ocr': {

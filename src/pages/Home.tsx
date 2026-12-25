@@ -1,16 +1,18 @@
 import { useState } from 'react'
+import { FORMATS, type Target, targetsFor } from '../lib/convert'
 import { TOOLS, type Tool, search } from '../tools'
 import { Bloom } from '../ui/Brand'
 import { Button } from '../ui/controls'
 import { Icon } from '../ui/Icon'
 import { Dropzone, FileList, type Item, allows } from '../ui/files'
 
-export function Home({ onOpen }: { onOpen: (id: string, items: Item[]) => void }) {
+export function Home({ onOpen }: { onOpen: (id: string, items: Item[], to?: Target) => void }) {
   const [items, setItems] = useState<Item[]>([])
   const [query, setQuery] = useState('')
   const fits = TOOLS.filter((t) => items.every((i) => allows(t.accept, i.kind)) && !(t.single && items.length > 1))
   const typed = query.trim()
   const found = typed ? search(fits, typed) : fits
+  const targets = targetsFor(items)
   const open = (t: Tool) => onOpen(t.id, items)
 
   return (
@@ -35,6 +37,12 @@ export function Home({ onOpen }: { onOpen: (id: string, items: Item[]) => void }
             <input type="search" enterKeyHint="go" autoComplete="off" aria-label="Cari alat" placeholder="Cari alat, misalnya kecilkan foto" className="input min-h-12 pl-11!" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setQuery('') }} />
           </form>
         </div>
+        {!typed && targets.length > 0 && (
+          <div className="mb-8">
+            <h3 className="mb-3 font-semibold text-muted">Ubah format menjadi</h3>
+            <div className="flex flex-wrap gap-2">{targets.map((t) => <Button key={t} className="rounded-full!" onClick={() => onOpen('ubah-format', items, t)}>{FORMATS[t].label}</Button>)}</div>
+          </div>
+        )}
         {typed ? (
           <div role="status">
             {found.length ? <Tiles tools={found} onOpen={open} /> : (

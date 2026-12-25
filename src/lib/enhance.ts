@@ -1,7 +1,7 @@
 /* Perbaiki foto: kurangi noise, ratakan cahaya, pertajam. Dikerjakan per petak supaya foto besar tidak menghabiskan memori. */
 
 export type Enhance = { denoise: 0 | 1 | 2 | 3; light: boolean; sharpen: boolean }
-type Levels = { low: number; gain: number; gamma: number }
+export type Levels = { low: number; gain: number; gamma: number }
 type Pixels = Uint8ClampedArray
 
 const TILE = 512

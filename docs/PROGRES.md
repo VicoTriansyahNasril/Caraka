@@ -10,6 +10,8 @@ Diperbarui 25 Desember 2026. Riwayat lengkap ada di `git log`.
 - Dukungan WebView dan Safari lama lewat pdf.js legacy dan polyfill
 - Android: 35 tes di emulator (Android 15, WebView 124), termasuk 18 alat, kamera, dan tombol kembali
 - iOS: 18 alat dan 6 alur layar di simulator (iOS 27), lolos dua kali berturut-turut
+- Ubah format untuk PDF, Word, Excel, CSV, gambar, SVG, dan video, dengan taksiran ukuran
+- Perbaiki video, layar tunggu dengan perkiraan waktu, sensor banyak file dan pencarian data otomatis
 - Tampilan utama baru, pencarian alat, animasi logo, perbaiki foto, hapus metadata AI dan video
 
 ## Belum teruji

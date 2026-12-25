@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { type Page, _android, expect, test as base } from 'playwright/test'
@@ -25,14 +25,17 @@ export const pull = (name: string) => {
 function adapt(page: Page) {
   const [goto, waitForEvent, on] = [page.goto.bind(page), page.waitForEvent.bind(page), page.on.bind(page)]
   const known = new Set<string>()
+  let last: string[] = []
   return Object.assign(page, {
+    others: () => Object.fromEntries(last.map((f) => [f, new Uint8Array(readFileSync(pull(f)))])),
     goto: (url: string) => goto(new URL(url, 'https://localhost/').href),
     waitForEvent: async (event: string, ...rest: unknown[]) => {
       if (event !== 'download') return waitForEvent(event as 'load', ...(rest as []))
       await page.getByText('Tersimpan di Download/Caraka.').waitFor({ timeout: 30_000 })
       const name = savedFiles().find((f) => !known.has(f))
       if (!name) throw new Error('Tidak ada file baru di Download/Caraka')
-      known.add(name)
+      last = savedFiles().filter((f) => !known.has(f))
+      last.forEach((f) => known.add(f))
       return { suggestedFilename: () => name, path: async () => pull(name) }
     },
     // Capacitor mencatat dua hal wajar sebagai error: folder hasil belum ada, dan menu berbagi ditutup.

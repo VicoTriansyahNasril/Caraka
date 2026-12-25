@@ -3,24 +3,28 @@ import { AppError, toAppError } from '../lib/errors'
 import { formatSize } from '../lib/files'
 import { runJob } from '../lib/run'
 import { canSaveToDevice, isNative, saveOutputs, saveToDevice } from '../lib/save'
+import type { Target } from '../lib/convert'
 import type { Job, Result } from '../lib/worker'
 import { GUIDES } from '../guide'
 import { type Tool, problem } from '../tools'
-import { Loading } from '../ui/Brand'
 import { Alert, Button } from '../ui/controls'
 import { Help } from '../ui/Help'
 import { Icon } from '../ui/Icon'
+import { Player } from '../ui/Player'
+import { type Progress, Working } from '../ui/Working'
 import { Dropzone, FileList, type Item } from '../ui/files'
+import { ConvertOptions, TargetPicker, chosen } from './ConvertOptions'
 import { EnhancePreview } from './EnhancePreview'
 import { Options } from './Options'
+import { RedactOptions, RedactStrip, boxesOf, withBoxes } from './RedactFiles'
 import { Stage } from './Stage'
 import { WatermarkPreview } from './WatermarkPreview'
 
-export function ToolPage({ tool, initial }: { tool: Tool; initial: Item[] }) {
+export function ToolPage({ tool, initial, to }: { tool: Tool; initial: Item[]; to?: Target }) {
   const [items, setItems] = useState(tool.single ? initial.slice(0, 1) : initial)
-  const [job, setJob] = useState<Job>(tool.job)
+  const [job, setJob] = useState<Job>(tool.job.op === 'convert' ? { ...tool.job, to } : tool.job)
   const [active, setActive] = useState<number>()
-  const [progress, setProgress] = useState<number | null>(null)
+  const [progress, setProgress] = useState<Progress | null>(null)
   const [results, setResults] = useState<Result[] | null>(null)
   const [error, setError] = useState<AppError | null>(null)
   const abort = useRef<AbortController>(null)
@@ -33,13 +37,14 @@ export function ToolPage({ tool, initial }: { tool: Tool; initial: Item[] }) {
   useEffect(() => { if (results) top.current?.focus() }, [results])
 
   const start = async () => {
-    const reason = problem(job, items)
+    const ready = job.op === 'convert' ? { ...job, to: chosen(job, items) } : job.op === 'redact' && job.own ? { ...job, lists: items.map((i) => job.own![i.id] ?? []) } : job
+    const reason = problem(ready, items)
     if (reason) return setError(new AppError(reason))
     setError(null)
-    setProgress(0)
+    setProgress({ value: 0 })
     abort.current = new AbortController()
     try {
-      setResults(await runJob(job, items.map((i) => i.file), setProgress, abort.current.signal))
+      setResults(await runJob(ready, items.map((i) => i.file), (value, stage) => setProgress({ value, stage }), abort.current.signal))
     } catch (e) {
       if ((e as Error).name !== 'AbortError') setError(toAppError(e))
     } finally {
@@ -55,13 +60,16 @@ export function ToolPage({ tool, initial }: { tool: Tool; initial: Item[] }) {
     </div>
   )
 
+  const list = <FileList items={items} onChange={(next) => { setItems(next); if (tool.single || !next.length) setJob(tool.job) }} ordered={tool.ordered} active={shown?.id} onPick={/^(watermark|enhance|video|redact)$/.test(job.op) ? setActive : undefined} />
+  const more = !tool.single && <Dropzone compact accept={tool.accept} onAdd={(added) => setItems([...items, ...added])} />
+
   if (results) return (
     <div className="mx-auto max-w-2xl">
       {heading(results.some((r) => r.outputs.length) ? 'Selesai' : 'Belum berhasil')}
       <Results results={results} zipName={`caraka-${tool.id}.zip`} />
       <div className="mt-6 flex flex-wrap gap-2">
         <Button onClick={() => setResults(null)}>Ubah pengaturan</Button>
-        <Button onClick={() => { setResults(null); setItems([]); if (tool.single) setJob(tool.job) }}>Olah file lain</Button>
+        <Button onClick={() => { setResults(null); setItems([]); if (tool.single || job.op === 'redact') setJob(tool.job) }}>Olah file lain</Button>
       </div>
     </div>
   )
@@ -72,6 +80,7 @@ export function ToolPage({ tool, initial }: { tool: Tool; initial: Item[] }) {
       {!items.length ? (
         <div className="mx-auto max-w-2xl">
           <p className="mb-5 text-lg text-pretty">{guide.about}</p>
+          {job.op === 'convert' && <TargetPicker job={job} onChange={setJob} />}
           <Dropzone accept={tool.accept} single={tool.single} camera={tool.camera} onAdd={setItems} />
           <p className="mt-4 flex items-center justify-center gap-2 text-sm text-muted"><Icon name="lock" size={18} />File tidak keluar dari perangkat ini.</p>
           <div className="mt-8 rounded-2xl border border-line bg-surface p-5 sm:p-6"><Help guide={guide} /></div>
@@ -80,13 +89,20 @@ export function ToolPage({ tool, initial }: { tool: Tool; initial: Item[] }) {
         <div className="grid grid-cols-1 items-start gap-4 lg:gap-6 lg:grid-cols-[minmax(0,1fr)_23rem]">
           <div className="contents lg:block lg:min-w-0 lg:space-y-3">
             {job.op === 'watermark' && <WatermarkPreview item={shown} mark={job.mark} logo={job.logo} onMove={(x, y) => setJob({ ...job, mark: { ...job.mark, x, y } })} />}
+            {job.op === 'video' && <Player file={shown.file} label={`Video asli ${shown.file.name}`} />}
             {job.op === 'enhance' && <EnhancePreview item={shown} options={job.options} />}
+            {job.op === 'redact' && <Stage key={shown.id} item={shown} job={{ ...job, boxes: boxesOf(job, shown.id) }} onChange={(next) => next.op === 'redact' && setJob(withBoxes(job, shown.id, next.boxes))} />}
+            {job.op === 'redact' && items.length > 1 && <RedactStrip job={job} items={items} active={shown.id} onPick={setActive} />}
             {tool.single && <Stage item={items[0]} job={job} onChange={setJob} />}
-            <FileList items={items} onChange={(next) => { setItems(next); if (tool.single) setJob(tool.job) }} ordered={tool.ordered} active={shown?.id} onPick={job.op === 'watermark' || job.op === 'enhance' ? setActive : undefined} />
-            {!tool.single && <Dropzone compact accept={tool.accept} onAdd={(added) => setItems([...items, ...added])} />}
+            {job.op === 'redact' && items.length > 1 ? (
+              <details className="rounded-xl border border-line bg-surface">
+                <summary className="flex min-h-11 items-center px-4 text-sm font-semibold [&::-webkit-details-marker]:hidden">{items.length} file, tambah atau keluarkan</summary>
+                <div className="space-y-3 border-t border-line p-3">{list}{more}</div>
+              </details>
+            ) : <>{list}{more}</>}
           </div>
           <div className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-4">
-            <Options job={job} onChange={setJob} hasPdf={items.some((i) => i.kind === 'pdf')} />
+            {job.op === 'convert' ? <ConvertOptions job={job} items={items} onChange={setJob} /> : job.op === 'redact' ? <RedactOptions job={job} items={items} active={shown.id} onChange={setJob} /> : <Options job={job} onChange={setJob} hasPdf={items.some((i) => i.kind === 'pdf')} />}
             <details className="group rounded-xl border border-line bg-surface lg:order-last">
               <summary className="flex min-h-11 list-none items-center justify-between px-4 font-semibold [&::-webkit-details-marker]:hidden">Cara pakai dan penjelasan<span className="transition group-open:rotate-90"><Icon name="right" size={18} /></span></summary>
               <div className="border-t border-line p-4 text-sm lg:[&>div]:grid-cols-1 lg:[&_p]:col-span-1">
@@ -102,22 +118,8 @@ export function ToolPage({ tool, initial }: { tool: Tool; initial: Item[] }) {
           </div>
         </div>
       )}
-      {progress !== null && <Working progress={progress} onCancel={() => abort.current?.abort()} />}
+      {progress !== null && <Working {...progress} onCancel={() => abort.current?.abort()} />}
     </>
-  )
-}
-
-function Working({ progress, onCancel }: { progress: number; onCancel: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => dialog.current?.showModal(), [])
-  const percent = Math.round(progress * 100)
-  return (
-    <dialog ref={dialog} onCancel={onCancel} aria-label="Sedang memproses" className="m-auto w-72 rounded-2xl border border-line bg-bg p-6 text-center text-ink backdrop:bg-black/50">
-      <span className="inline-block"><Loading /></span>
-      <p className="mt-2 font-semibold tabular-nums" role="status">Memproses {percent}%</p>
-      <progress value={progress} max={1} className="my-4 h-2 w-full accent-primary" aria-label="Kemajuan" />
-      <Button className="w-full" onClick={onCancel}>Batal</Button>
-    </dialog>
   )
 }
 
@@ -127,6 +129,9 @@ function Results({ results, zipName }: { results: Result[]; zipName: string }) {
   // Menu berbagi dan file besar butuh waktu; ketukan berulang tidak boleh menyimpan dua kali.
   const [busy, setBusy] = useState(false)
   const outputs = results.flatMap((r) => r.outputs)
+  const [movie] = useState(() => { const v = outputs.find((o) => /^video\/(mp4|webm)/.test(o.type)); return v && new Blob([v.data], { type: v.type }) })
+  const [picture] = useState(() => { const v = outputs.length === 1 && outputs[0].type.startsWith('image/') ? outputs[0] : null; return v && URL.createObjectURL(new Blob([v.data], { type: v.type })) })
+  useEffect(() => () => { if (picture) URL.revokeObjectURL(picture) }, [picture])
   const count = outputs.length > 1 ? ` semua (${outputs.length} file${isNative ? '' : ', ZIP'})` : ' hasil'
   const attempt = async (task: Promise<void>, done = false) => {
     setError(null)
@@ -151,13 +156,16 @@ function Results({ results, zipName }: { results: Result[]; zipName: string }) {
           {canSaveToDevice && <Button disabled={busy} onClick={() => void attempt(saveOutputs(outputs))}>Bagikan</Button>}
         </div>
       )}
+      {movie && <Player file={movie} label="Hasil video" />}
+      {picture && <img src={picture} alt={`Hasil ${outputs[0].name}`} className="checker mx-auto block max-h-[40dvh] max-w-full rounded-xl border border-line object-contain" />}
       {saved && <p role="status" className="font-semibold text-good">Tersimpan di Download/Caraka.</p>}
       {error && <Alert title={error.message}>{error.hint}</Alert>}
       <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
         {results.flatMap((r, i) => r.error
           ? [<li key={i} className="p-3 text-sm"><b className="block truncate">{r.source}</b><span className="font-semibold text-danger">{r.error.message}</span> {r.error.hint}</li>]
           : r.outputs.map((o, j) => {
-            const smaller = r.outputs.length === 1 ? 1 - o.data.length / r.size : 0
+            const ext = (n: string) => n.split('.').pop()!.toLowerCase()
+            const smaller = r.outputs.length === 1 && ext(r.source) === ext(o.name) ? 1 - o.data.length / r.size : 0
             return (
               <li key={`${i}-${j}`} className="flex items-center gap-3 py-2 pr-1 pl-3">
                 <div className="min-w-0 flex-1 text-sm">

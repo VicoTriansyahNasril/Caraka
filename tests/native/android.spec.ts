@@ -64,7 +64,7 @@ test('foto HEIC dibaca di perangkat', async ({ page }) => {
   execFileSync('sips', ['-s', 'format', 'heic', join(dir, 'a.jpg'), '--out', join(dir, 'a.heic')], { stdio: 'ignore' })
   await open(page, 'ubah-format')
   await page.getByTestId('file').setInputFiles({ name: 'iphone.heic', mimeType: 'image/heic', buffer: readFileSync(join(dir, 'a.heic')) })
-  await page.getByText(/^WebP/).click()
+  await page.getByText('WebP', { exact: true }).click()
   await run(page, /^Ubah format/)
   expect((await save(page)).data.subarray(8, 12).toString()).toBe('WEBP')
 })

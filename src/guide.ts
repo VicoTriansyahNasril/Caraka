@@ -87,10 +87,10 @@ export const GUIDES: Record<string, Guide> = {
     note: 'Gambar hanya bisa diperkecil, karena memperbesar tidak menambah detail.',
   },
   'ubah-format': {
-    about: 'Mengubah jenis file gambar ke JPG, PNG, atau WebP.',
-    uses: ['Membuka foto HEIC dari iPhone di perangkat lain', 'Situs yang hanya menerima JPG', 'Gambar yang lebih ringan untuk web'],
-    steps: ['Pilih satu atau beberapa gambar.', 'Pilih format tujuannya.', 'Tekan Ubah format, lalu simpan.'],
-    note: 'Latar transparan menjadi putih di JPG. Pilih PNG atau WebP untuk mempertahankannya.',
+    about: 'Mengubah file ke format lain. Jenis filenya dikenali sendiri, lalu muncul pilihan yang cocok beserta perkiraan ukurannya.',
+    uses: ['Excel menjadi PDF yang rapi untuk dikirim', 'Tabel di PDF menjadi Excel', 'Foto HEIC, PNG, atau logo SVG ke format yang diminta'],
+    steps: ['Pilih file: PDF, Word, Excel, CSV, gambar, atau video.', 'Pilih format tujuannya, sambil melihat perkiraan ukurannya.', 'Tekan Ubah format, lalu simpan.'],
+    note: 'Latar transparan menjadi putih di JPG. Grafik di Excel belum ikut, dan rumus menjadi angka hasilnya. PDF hasil scan perlu dibaca dulu lewat Baca teks (OCR).',
   },
   'perbaiki-foto': {
     about: 'Membuat foto lebih bersih, terang, dan tajam.',
@@ -98,11 +98,17 @@ export const GUIDES: Record<string, Guide> = {
     steps: ['Pilih foto.', 'Atur tingkat noise, lalu geser garis di pratinjau untuk membandingkan.', 'Tekan Perbaiki, lalu simpan.'],
     note: 'Noise adalah bintik halus yang muncul saat cahaya kurang. Foto yang sangat buram tidak bisa pulih sepenuhnya.',
   },
+  'perbaiki-video': {
+    about: 'Membuat rekaman lebih stabil, bersih, dan terang.',
+    uses: ['Rekaman tangan yang bergoyang', 'Video malam yang penuh bintik', 'Rekaman acara yang terlalu gelap'],
+    steps: ['Pilih video, maksimal 3 menit.', 'Atur peredam goyangan, noise, dan cahayanya.', 'Tekan Perbaiki video, tunggu sampai selesai, lalu putar hasilnya.'],
+    note: 'Meredam goyangan memotong sedikit tepi gambar. Video HDR menjadi warna biasa, dan video di atas 1080p diperkecil. Biarkan halaman tetap terbuka selama proses.',
+  },
   sensor: {
-    about: 'Menutup bagian rahasia dengan kotak hitam yang tidak bisa dibuka lagi.',
-    uses: ['Menutup NIK sebelum mengirim foto KTP', 'Menyembunyikan nomor rekening atau alamat', 'Menutup wajah orang lain di foto'],
-    steps: ['Pilih gambar atau PDF.', 'Tarik di atas setiap bagian yang ingin ditutup.', 'Tekan Sensor permanen, lalu simpan dan periksa hasilnya.'],
-    note: 'Data di balik kotak benar-benar dihapus. Pada PDF, semua halaman menjadi gambar sehingga teksnya tidak bisa disalin lagi.',
+    about: 'Menutup bagian rahasia dengan kotak hitam yang tidak bisa dibuka lagi. Bisa banyak file sekaligus.',
+    uses: ['Menutup NIK di setumpuk foto KTP yang tata letaknya sama', 'Menyembunyikan nomor rekening atau alamat', 'Menutup wajah orang lain di foto'],
+    steps: ['Pilih satu atau beberapa gambar atau PDF.', 'Tarik di atas bagian yang ingin ditutup, atau tekan Cari dan tandai. Posisinya bisa sama di semua file, atau diatur per file.', 'Tekan Sensor permanen, lalu simpan dan periksa hasilnya.'],
+    note: 'Pencarian otomatis bisa terlewat, terutama di foto buram, jadi selalu periksa. Data di balik kotak benar-benar dihapus. Pada PDF, semua halaman menjadi gambar.',
   },
   'password-pdf': {
     about: 'Mengunci PDF supaya hanya bisa dibuka dengan password, atau membuka kunci yang password-nya kamu tahu.',

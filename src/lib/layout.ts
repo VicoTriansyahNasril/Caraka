@@ -17,7 +17,8 @@ export type List = { marker: string; format: 'bullet' | 'decimal' | 'lowerLetter
 /** `line`: kelipatan spasi baris Word (1, 1,15, 1,5, ...); kosong berarti ikut dokumen. */
 export type Para = Spot & { kind: 'para'; runs: Run[]; align: Align; indent: number; firstLine: number; tabs: number[]; line?: number; list?: List; heading?: 1 | 2 | 3; shade?: string }
 export type Picture = Spot & { kind: 'pic'; pic: Pic; align: Align }
-export type Cell = { col: number; colspan: number; rowspan: number; blocks: Block[]; shade?: string }
+/** `edges`: warna garis tiap sisi. Kosong berarti mengikuti garis tabelnya. */
+export type Cell = { col: number; colspan: number; rowspan: number; blocks: Block[]; shade?: string; edges?: Partial<Record<'top' | 'right' | 'bottom' | 'left', string>> }
 export type Table = Spot & { kind: 'table'; indent: number; cols: number[]; rows: Cell[][]; repeatHeader?: boolean; borders?: 'none' | 'rows' }
 export type Block = Para | Picture | Table
 

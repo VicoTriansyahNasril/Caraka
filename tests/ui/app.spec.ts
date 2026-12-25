@@ -101,7 +101,7 @@ test('gambar ke PDF dan ubah format', async ({ page }) => {
 
   await open(page, 'ubah-format')
   await page.getByTestId('file').setInputFiles(await photo(page, 'foto.png', 'image/png'))
-  await page.getByText(/^WebP/).click()
+  await page.getByText('WebP', { exact: true }).click()
   await run(page, /^Ubah format/)
   expect((await save(page)).data.subarray(8, 12).toString()).toBe('WEBP')
 })
@@ -120,7 +120,7 @@ test('file yang tidak didukung ditolak dengan namanya', async ({ page }) => {
 })
 
 test('tidak ada tampilan yang melebar ke samping di setiap alat', async ({ page }) => {
-  for (const id of ['', 'watermark', 'kompres', 'pdf-ke-word', 'gabung-pdf', 'pisah-pdf', 'gambar-ke-pdf', 'ubah-format', 'atur-halaman', 'nomor-halaman', 'tanda-tangan', 'sensor', 'hapus-metadata', 'pdf-ke-gambar', 'edit-gambar', 'word-ke-pdf', 'baca-teks', 'scan', 'password-pdf']) {
+  for (const id of ['', 'watermark', 'kompres', 'pdf-ke-word', 'gabung-pdf', 'pisah-pdf', 'gambar-ke-pdf', 'ubah-format', 'atur-halaman', 'nomor-halaman', 'tanda-tangan', 'sensor', 'hapus-metadata', 'pdf-ke-gambar', 'edit-gambar', 'perbaiki-foto', 'perbaiki-video', 'word-ke-pdf', 'baca-teks', 'scan', 'password-pdf']) {
     await page.goto(`/#/${id}`)
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
     expect(overflow, id).toBeLessThanOrEqual(0)

@@ -1,6 +1,6 @@
 import { PDFDocument, PDFName, type PDFPage, StandardFonts, degrees } from '@cantoo/pdf-lib'
 import { AppError } from './errors'
-import { type Bytes, type ImageExt, type Kind, type Output, type VideoExt, MIME, baseName, formatSize, isVideo, parseRanges } from './files'
+import { type Bytes, type ImageExt, type Kind, type Output, type VideoExt, MAX_VIDEO, MIME, baseName, formatSize, isVideo, parseRanges } from './files'
 import { decode, encode, toCanvas } from './image'
 import { describe, stripImage, stripJpeg, stripVideo } from './metadata'
 import { type Progress, load, save } from './pdf'
@@ -143,8 +143,6 @@ export async function editImage(file: File, kind: ImageExt, edit: ImageEdit): Pr
 
 /* ---------- Hapus metadata tanpa menurunkan kualitas ---------- */
 
-/** Seluruh video dibaca ke memori, dan memori HP lebih kecil. */
-const MAX_VIDEO = /iPhone|iPad|Android|Macintosh.*Mobile/.test(navigator.userAgent) ? 300e6 : 1e9
 const found = (gone: Uint8Array[]) => { const list = describe(gone); return list.length ? `Ditemukan dan dihapus: ${list.join(', ')}. ` : '' }
 
 export async function stripMetadata(file: File, kind: Kind | VideoExt): Promise<Output> {

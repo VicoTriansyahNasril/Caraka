@@ -2,12 +2,14 @@ import './polyfill'
 import jakarta from '@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2?url'
 import unbounded from '@fontsource-variable/unbounded/files/unbounded-latin-wght-normal.woff2?url'
 import { AppError, toAppError } from './errors'
-import { type ImageExt, type Kind, type Output, isVideo, sniff } from './files'
+import { type ImageExt, type Kind, type Output, isOffice, isVideo, sniff } from './files'
+import type { ConvertOptions, Quality, Sizes, Target } from './convert'
 import type { Enhance } from './enhance'
 import type { CompressOptions } from './image'
 import type { Box, ImageEdit, NumberStyle, PagePlan } from './extra'
 import type { OcrOptions } from './ocr'
 import type { Look, Point } from './scan'
+import type { VideoFix } from './video'
 import type { Watermark } from './watermark'
 
 export type Job =
@@ -20,20 +22,25 @@ export type Job =
   | { op: 'organize'; plan?: PagePlan[] }
   | { op: 'number'; style: NumberStyle }
   | { op: 'sign'; box: Box; ink?: Blob }
-  | { op: 'redact'; boxes: Box[] }
+  /** `own`: kotak tiap file menurut id di daftar; `lists`: kotak menurut urutan file yang dikirim. */
+  | { op: 'redact'; boxes: Box[]; own?: Record<number, Box[]>; lists?: Box[][] }
   | { op: 'toImages'; format: ImageExt; dpi: number; pages: string }
   | { op: 'edit'; edit: ImageEdit }
   | { op: 'strip' }
   | { op: 'enhance'; options: Enhance }
+  | { op: 'video'; options: VideoFix }
   | { op: 'ocr'; options: OcrOptions }
   | { op: 'scan'; corners: Point[]; look: Look; to: 'pdf' | 'jpg' }
   | { op: 'password'; mode: 'lock' | 'unlock'; password: string }
   | { op: 'fromWord' }
+  | { op: 'convert'; to?: Target; quality: Quality; trace?: boolean }
 
 export type Result = { source: string; size: number; outputs: Output[]; error?: { message: string; hint: string } }
-export type Message = { progress: number } | { results: Result[] }
+export type Message = { progress: number; stage?: string } | { results: Result[] } | { sizes: Sizes } | { found: Box[][] } | { failed: { message: string; hint: string } }
+/** Menaksir ukuran hasil tanpa mengubah filenya. */
+export type Guess = { targets: Target[]; quality: Quality }
 
-type Progress = (f: number) => void
+type Progress = (f: number, stage?: string) => void
 // Hasil build menaruh worker di assets/, sejajar dengan pdfjs/.
 const assets = new URL(import.meta.env.DEV ? '/pdfjs/' : '../pdfjs/', self.location.href).href
 
@@ -48,17 +55,17 @@ async function loadFonts() {
 async function kindOf(file: File, allowed: 'pdf' | 'image' | 'any'): Promise<Kind> {
   if (!file.size) throw new AppError('File ini kosong (0 byte).', 'Salin ulang atau unduh lagi file aslinya.')
   const kind = await sniff(file)
-  if (!kind || kind === 'docx' || isVideo(kind) || (allowed === 'pdf' && kind !== 'pdf') || (allowed === 'image' && kind === 'pdf'))
+  if (!kind || isOffice(kind) || isVideo(kind) || (allowed === 'pdf' && kind !== 'pdf') || (allowed === 'image' && kind === 'pdf'))
     throw new AppError(`Isi file ini bukan ${allowed === 'pdf' ? 'PDF' : allowed === 'image' ? 'JPG, PNG, atau WebP' : 'PDF, JPG, PNG, atau WebP'}.`, 'Ekstensi namanya mungkin tidak sesuai dengan isinya.')
   return kind
 }
 
-async function perFile(files: File[], progress: Progress, fn: (file: File, p: Progress) => Promise<Output | Output[]>): Promise<Result[]> {
+async function perFile(files: File[], progress: Progress, fn: (file: File, p: Progress, index: number) => Promise<Output | Output[]>): Promise<Result[]> {
   const results: Result[] = []
   for (const [i, file] of files.entries()) {
     const base = { source: file.name, size: file.size }
     try {
-      const out = await fn(file, (f) => progress((i + f) / files.length))
+      const out = await fn(file, (f, stage) => progress((i + f) / files.length, [files.length > 1 && `File ${i + 1} dari ${files.length}`, stage].filter(Boolean).join(': ') || undefined), i)
       results.push({ ...base, outputs: [out].flat() })
     } catch (e) {
       console.warn(e)
@@ -94,6 +101,13 @@ async function run(job: Job, files: File[], progress: Progress): Promise<Result[
       const { enhanceImage } = await import('./image')
       return perFile(files, progress, async (f, p) => enhanceImage(f, (await kindOf(f, 'image')) as ImageExt, job.options, p))
     }
+    case 'video': {
+      const { fixVideo } = await import('./video')
+      return perFile(files, progress, async (f, p) => {
+        if (!isVideo(await sniff(f))) throw new AppError('Isi file ini bukan video MP4, MOV, WebM, atau MKV.', 'Ekstensi namanya mungkin tidak sesuai dengan isinya.')
+        return fixVideo(f, job.options, p)
+      })
+    }
     case 'word': {
       const { pdfToDocx } = await import('./docx')
       return perFile(files, progress, async (f, p) => (await kindOf(f, 'pdf'), pdfToDocx(f, assets, p)))
@@ -117,12 +131,12 @@ async function run(job: Job, files: File[], progress: Progress): Promise<Result[
     case 'redact':
     case 'strip': {
       const extra = await import('./extra')
-      return perFile(files, progress, async (f, p) => {
+      return perFile(files, progress, async (f, p, i) => {
         const seen = job.op === 'strip' ? await sniff(f) : null
         if (isVideo(seen)) return extra.stripMetadata(f, seen)
         const kind = await kindOf(f, 'any')
         if (job.op === 'sign') return extra.signFile(f, kind, job.box, job.ink!)
-        return job.op === 'redact' ? extra.redact(f, kind, job.boxes, assets, p) : extra.stripMetadata(f, kind)
+        return job.op === 'redact' ? extra.redact(f, kind, job.lists?.[i] ?? job.boxes, assets, p) : extra.stripMetadata(f, kind)
       })
     }
     case 'ocr': {
@@ -136,6 +150,14 @@ async function run(job: Job, files: File[], progress: Progress): Promise<Result[
     case 'password': {
       const { lockPdf, unlockPdf } = await import('./extra')
       return perFile(files, progress, async (f) => (await kindOf(f, 'pdf'), (job.mode === 'lock' ? lockPdf : unlockPdf)(f, job.password)))
+    }
+    case 'convert': {
+      const { convertFile } = await import('./convert')
+      return perFile(files, progress, async (f, p) => {
+        const kind = await sniff(f)
+        if (!kind) throw new AppError('Isi file ini tidak dikenali.', 'Ekstensi namanya mungkin tidak sesuai dengan isinya.')
+        return convertFile(f, kind, job as ConvertOptions, assets, p)
+      })
     }
     case 'fromWord':
       throw new AppError('Word ke PDF tidak dijalankan di worker.')
@@ -160,11 +182,33 @@ async function run(job: Job, files: File[], progress: Progress): Promise<Result[
   }
 }
 
-self.onmessage = async ({ data: { job, files } }: MessageEvent<{ job: Job; files: File[] }>) => {
+self.onmessage = async ({ data: { job, guess, find, files } }: MessageEvent<{ job: Job; guess?: Guess; find?: string[]; files: File[] }>) => {
   const send = (m: Message, transfer: Transferable[] = []) => (self as unknown as Worker).postMessage(m, transfer)
+  if (find) {
+    try {
+      const { findInFiles } = await import('./find')
+      const list = []
+      for (const file of files) list.push({ file, kind: await kindOf(file, 'any') })
+      return send({ found: await findInFiles(list, find, assets, (progress, stage) => send({ progress, stage })) })
+    } catch (e) {
+      const { message, hint } = toAppError(e)
+      return send({ failed: { message, hint } })
+    }
+  }
+  if (guess) {
+    const { estimate } = await import('./convert')
+    const total: Sizes = { sizes: {} }
+    for (const [i, file] of files.entries()) {
+      const one = await estimate(file, (await sniff(file))!, guess.targets, guess.quality, assets).catch(() => ({ sizes: {} }) as Sizes)
+      // Jumlah hanya ditampilkan bila semua file bisa ditaksir.
+      for (const t of guess.targets) { const [a, b] = [i ? total.sizes[t] : 0, one.sizes[t]]; total.sizes[t] = a === undefined || b === undefined ? undefined : a + b }
+      total.flat = (total.flat ?? true) && one.flat
+    }
+    return send({ sizes: total })
+  }
   let results: Result[]
   try {
-    results = await run(job, files, (progress) => send({ progress }))
+    results = await run(job, files, (progress, stage) => send({ progress, stage }))
   } catch (e) {
     console.warn(e)
     const { message, hint } = toAppError(e)

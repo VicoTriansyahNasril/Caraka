@@ -56,9 +56,9 @@ function listMarkers(host: HTMLElement) {
 
 /**
  * Dokumen dirender browser di area tersembunyi, lalu posisi tiap kata, gambar, dan garisnya digambar ulang ke PDF.
- * Karena itu berjalan di halaman, bukan di worker.
+ * Karena itu berjalan di halaman, bukan di worker. `fill` mengisi area itu dengan satu <section> per bagian.
  */
-export async function wordToPdf(file: File, signal: AbortSignal): Promise<Output> {
+export async function htmlToPdf(fill: (host: HTMLElement) => Promise<void> | void, signal: AbortSignal, progress: (f: number) => void = () => {}) {
   const host = document.createElement('div')
   host.style.cssText = 'position:absolute;left:0;top:0;width:3000px;visibility:hidden;pointer-events:none;color-scheme:light;background:#fff;color:#000'
   host.inert = true
@@ -67,9 +67,7 @@ export async function wordToPdf(file: File, signal: AbortSignal): Promise<Output
   clip.append(host)
   document.body.append(clip)
   try {
-    await renderAsync(file, host, undefined, { inWrapper: false, renderAltChunks: false, useBase64URL: true, renderChanges: false, renderComments: false }).catch(() => {
-      throw new AppError('File Word ini tidak bisa dibaca.', 'Pastikan formatnya .docx (bukan .doc lama) dan bisa dibuka di Word.')
-    })
+    await fill(host)
     const doc = await PDFDocument.create()
     const fonts = new Map<string, PDFFont>()
     const fontFor = async (family: Family, bold: boolean, italic: boolean) => {
@@ -81,7 +79,8 @@ export async function wordToPdf(file: File, signal: AbortSignal): Promise<Output
     let missing = 0
     const markers = listMarkers(host)
 
-    for (const section of host.querySelectorAll<HTMLElement>('section')) {
+    const sections = [...host.querySelectorAll<HTMLElement>('section')]
+    for (const [n, section] of sections.entries()) {
       // Font disamakan dulu dengan yang dipakai di PDF, supaya ukuran kata yang diukur sama.
       for (const el of [section, ...section.querySelectorAll<HTMLElement>('*')]) el.style.fontFamily = FAMILY[familyOf(getComputedStyle(el).fontFamily)]
       await Promise.all([...section.querySelectorAll('img')].map((i) => i.decode().catch(() => {})))
@@ -95,6 +94,8 @@ export async function wordToPdf(file: File, signal: AbortSignal): Promise<Output
       for (const el of section.querySelectorAll<HTMLElement>('td, th, p, img, hr')) {
         const css = getComputedStyle(el)
         const r = rel(el.getBoundingClientRect())
+        // Di lembar kerja, satu baris tidak boleh terbelah dua halaman.
+        if (section.dataset.sheet && el instanceof HTMLTableCellElement && el.rowSpan === 1) draws.push({ top: r.top, bottom: r.bottom, paint: () => {} })
         if (el instanceof HTMLImageElement) {
           const canvas = Object.assign(document.createElement('canvas'), { width: el.naturalWidth, height: el.naturalHeight })
           if (!canvas.width || !r.w) continue
@@ -166,13 +167,23 @@ export async function wordToPdf(file: File, signal: AbortSignal): Promise<Output
         const page = doc.addPage([width, height])
         const until = breaks[i + 1] === undefined ? Infinity : breaks[i + 1] + padTop
         const top = i ? from + padTop : -Infinity
-        for (const d of draws) if (d.top >= top - 0.5 && d.top < until - 0.5) await d.paint(doc, page, (at) => height - (at - from))
+        // Garis tepat di batas halaman digambar di keduanya, sebagai penutup dan pembuka tabel.
+        for (const d of draws) if ((d.top >= top - 0.5 && d.top < until - 0.5) || (d.top === d.bottom && d.top > top && Math.abs(d.top - until) <= 0.5)) await d.paint(doc, page, (at) => height - (at - from))
+        // Memberi giliran ke layar, supaya bar kemajuan dan tombol Batal tetap hidup.
+        await new Promise((done) => setTimeout(done))
+        progress((n + (i + 1) / breaks.length) / sections.length)
       }
     }
-    if (!doc.getPageCount()) throw new AppError('Dokumen Word ini kosong.', 'Tidak ada halaman yang bisa diubah menjadi PDF.')
-    const note = ['Tata letak bisa sedikit berbeda dari Microsoft Word.', missing && `${missing} karakter khusus diganti dengan tanda tanya.`].filter(Boolean).join(' ')
-    return { name: `${baseName(file.name)}.pdf`, type: MIME.pdf, data: await save(doc), note }
+    return { data: doc.getPageCount() ? await save(doc) : null, pages: doc.getPageCount(), lost: missing ? `${missing} karakter khusus diganti dengan tanda tanya.` : '' }
   } finally {
     clip.remove()
   }
+}
+
+export async function wordToPdf(file: File, signal: AbortSignal, progress?: (f: number) => void): Promise<Output> {
+  const { data, lost } = await htmlToPdf((host) => renderAsync(file, host, undefined, { inWrapper: false, renderAltChunks: false, useBase64URL: true, renderChanges: false, renderComments: false }).then(() => {}, () => {
+    throw new AppError('File Word ini tidak bisa dibaca.', 'Pastikan formatnya .docx (bukan .doc lama) dan bisa dibuka di Word.')
+  }), signal, progress)
+  if (!data) throw new AppError('Dokumen Word ini kosong.', 'Tidak ada halaman yang bisa diubah menjadi PDF.')
+  return { name: `${baseName(file.name)}.pdf`, type: MIME.pdf, data, note: ['Tata letak bisa sedikit berbeda dari Microsoft Word.', lost].filter(Boolean).join(' ') }
 }

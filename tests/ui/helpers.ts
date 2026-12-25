@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib'
+import { unzipSync } from 'fflate'
 import { type Page, type test as Test, expect } from '@playwright/test'
 
 export const pdfFile = async (name: string, pages = 3) => {
@@ -29,18 +30,23 @@ export const save = async (page: Page, button = /^Simpan/) => {
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: button }).first().click()])
   return { name: download.suggestedFilename(), data: readFileSync((await download.path())!) }
 }
+/** Semua file hasil: satu ZIP di web, file satu per satu di Android. */
+export const saveAll = async (page: Page): Promise<Record<string, Uint8Array>> => {
+  const { data } = await save(page)
+  return (page as Page & { others?: () => Record<string, Uint8Array> }).others?.() ?? unzipSync(data)
+}
 export const run = async (page: Page, action: RegExp, timeout = 20_000) => {
   await page.getByRole('button', { name: action }).click()
   await expect(page.getByRole('heading', { name: 'Selesai' })).toBeVisible({ timeout })
 }
 
-/** Setiap tes juga gagal bila ada error di konsol atau permintaan ke luar aplikasi. */
+/** Pesan ikon pemutar video berasal dari WebKit sendiri. Setiap tes juga gagal bila ada error di konsol atau permintaan ke luar aplikasi. */
 export function watch(test: typeof Test) {
   let problems: string[]
   test.beforeEach(async ({ page }) => {
     problems = []
     page.on('pageerror', (e) => problems.push(e.message))
-    page.on('console', (m) => m.type() === 'error' && problems.push(m.text()))
+    page.on('console', (m) => m.type() === 'error' && !/^Button failed to load, iconName/.test(m.text()) && problems.push(m.text()))
     page.on('request', (r) => { if (!/^(blob:|data:|http:\/\/localhost:4173\/|https:\/\/localhost\/)/.test(r.url())) problems.push(`Permintaan keluar: ${r.url()}`) })
     await page.goto('/')
   })
