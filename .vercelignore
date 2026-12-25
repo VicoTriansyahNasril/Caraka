@@ -1,0 +1,11 @@
+# Tidak dipakai oleh web, jadi tidak perlu ikut terunggah ke Vercel.
+/android
+/ios
+/tests
+/docs
+/test-results
+/playwright-report
+/node_modules
+/dist
+.DS_Store
+*.log

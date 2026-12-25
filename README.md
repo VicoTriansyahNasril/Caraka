@@ -54,6 +54,18 @@ npm run preview    # mencoba hasil build
 
 `dist/` bisa ditaruh di hosting statis mana pun. Mode offline memerlukan HTTPS atau localhost.
 
+### Memasang di Vercel
+
+Tidak perlu GitHub, cukup akun Vercel. Jalankan dari folder ini:
+
+```bash
+npx vercel login
+npx vercel         # versi percobaan
+npx vercel --prod  # versi resmi, ulangi perintah ini setiap ada perubahan
+```
+
+Kalau ditanya, pilih framework Vite, build `npm run build`, dan output `dist`. Folder yang tidak dipakai web dilewati lewat `.vercelignore`. File pengguna tetap diproses di browser mereka dan tidak dikirim ke Vercel.
+
 ## Menjalankan Android dan iOS
 
 Kode web yang sama dibungkus dengan Capacitor. Android butuh JDK 21 dan Android SDK 37, iOS butuh Xcode 27.
