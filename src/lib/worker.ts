@@ -2,7 +2,8 @@ import './polyfill'
 import jakarta from '@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2?url'
 import unbounded from '@fontsource-variable/unbounded/files/unbounded-latin-wght-normal.woff2?url'
 import { AppError, toAppError } from './errors'
-import { type ImageExt, type Kind, type Output, sniff } from './files'
+import { type ImageExt, type Kind, type Output, isVideo, sniff } from './files'
+import type { Enhance } from './enhance'
 import type { CompressOptions } from './image'
 import type { Box, ImageEdit, NumberStyle, PagePlan } from './extra'
 import type { OcrOptions } from './ocr'
@@ -23,6 +24,7 @@ export type Job =
   | { op: 'toImages'; format: ImageExt; dpi: number; pages: string }
   | { op: 'edit'; edit: ImageEdit }
   | { op: 'strip' }
+  | { op: 'enhance'; options: Enhance }
   | { op: 'ocr'; options: OcrOptions }
   | { op: 'scan'; corners: Point[]; look: Look; to: 'pdf' | 'jpg' }
   | { op: 'password'; mode: 'lock' | 'unlock'; password: string }
@@ -46,7 +48,7 @@ async function loadFonts() {
 async function kindOf(file: File, allowed: 'pdf' | 'image' | 'any'): Promise<Kind> {
   if (!file.size) throw new AppError('File ini kosong (0 byte).', 'Salin ulang atau unduh lagi file aslinya.')
   const kind = await sniff(file)
-  if (!kind || kind === 'docx' || (allowed === 'pdf' && kind !== 'pdf') || (allowed === 'image' && kind === 'pdf'))
+  if (!kind || kind === 'docx' || isVideo(kind) || (allowed === 'pdf' && kind !== 'pdf') || (allowed === 'image' && kind === 'pdf'))
     throw new AppError(`Isi file ini bukan ${allowed === 'pdf' ? 'PDF' : allowed === 'image' ? 'JPG, PNG, atau WebP' : 'PDF, JPG, PNG, atau WebP'}.`, 'Ekstensi namanya mungkin tidak sesuai dengan isinya.')
   return kind
 }
@@ -88,6 +90,10 @@ async function run(job: Job, files: File[], progress: Progress): Promise<Result[
         return kind === 'pdf' ? compressPdf(f, job.options, p) : compressImage(f, kind, job.options)
       })
     }
+    case 'enhance': {
+      const { enhanceImage } = await import('./image')
+      return perFile(files, progress, async (f, p) => enhanceImage(f, (await kindOf(f, 'image')) as ImageExt, job.options, p))
+    }
     case 'word': {
       const { pdfToDocx } = await import('./docx')
       return perFile(files, progress, async (f, p) => (await kindOf(f, 'pdf'), pdfToDocx(f, assets, p)))
@@ -112,6 +118,8 @@ async function run(job: Job, files: File[], progress: Progress): Promise<Result[
     case 'strip': {
       const extra = await import('./extra')
       return perFile(files, progress, async (f, p) => {
+        const seen = job.op === 'strip' ? await sniff(f) : null
+        if (isVideo(seen)) return extra.stripMetadata(f, seen)
         const kind = await kindOf(f, 'any')
         if (job.op === 'sign') return extra.signFile(f, kind, job.box, job.ink!)
         return job.op === 'redact' ? extra.redact(f, kind, job.boxes, assets, p) : extra.stripMetadata(f, kind)

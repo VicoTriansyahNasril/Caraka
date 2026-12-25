@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Menguji aplikasi iOS di simulator sementara: 18 alat, lalu alur layar lewat XCUITest.
+# Menguji aplikasi iOS di simulator sementara: semua alat, lalu alur layar lewat XCUITest.
 # Jalankan `npm run sync` dulu. Dengan nama tes (misalnya test4Keyboard), hanya tes layar itu yang dijalankan. Log dan tangkapan layar ada di /tmp/caraka-ios.
 set -eo pipefail
 H=${0:A:h}; ROOT=$H/../../..; W=/tmp/caraka-ios; ID=id.caraka.app

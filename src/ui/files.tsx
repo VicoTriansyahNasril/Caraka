@@ -1,18 +1,24 @@
 import { type ReactNode, useRef, useState } from 'react'
-import { type FileKind, formatSize, isHeic, sniff } from '../lib/files'
+import { type FileKind, formatSize, isHeic, isVideo, sniff } from '../lib/files'
 import { Alert, Button } from './controls'
 import { Icon } from './Icon'
 
-/** 'any' = PDF dan gambar; 'all' = ditambah Word, untuk halaman utama. */
-export type Accept = 'pdf' | 'image' | 'word' | 'any' | 'all'
+/** 'any' = PDF dan gambar; 'media' = ditambah video; 'all' = ditambah Word, untuk halaman utama. */
+export type Accept = 'pdf' | 'image' | 'word' | 'any' | 'media' | 'all'
 export type Item = { id: number; file: File; kind: FileKind }
 
 const IMAGES = 'image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif'
-const ACCEPT = { pdf: '.pdf,application/pdf', image: IMAGES, word: '.docx', any: `.pdf,application/pdf,${IMAGES}`, all: `.pdf,application/pdf,.docx,${IMAGES}` }
-const LABEL = { pdf: 'PDF', image: 'JPG, PNG, WebP, atau HEIC', word: 'Word (.docx)', any: 'PDF, JPG, PNG, WebP, atau HEIC', all: 'PDF, Word, atau gambar' }
+const VIDEOS = 'video/mp4,video/quicktime,video/webm,.mp4,.m4v,.mov,.webm,.mkv'
+const ACCEPT = { pdf: '.pdf,application/pdf', image: IMAGES, word: '.docx', any: `.pdf,application/pdf,${IMAGES}`, media: `.pdf,application/pdf,${IMAGES},${VIDEOS}`, all: `.pdf,application/pdf,.docx,${IMAGES},${VIDEOS}` }
+const LABEL = { pdf: 'PDF', image: 'JPG, PNG, WebP, atau HEIC', word: 'Word (.docx)', any: 'PDF, JPG, PNG, WebP, atau HEIC', media: 'PDF, gambar, atau video (MP4, MOV, WebM, MKV)', all: 'PDF, Word, gambar, atau video' }
 let nextId = 1
 
-export const allows = (accept: Accept, kind: FileKind) => accept === 'all' || (accept === 'word' ? kind === 'docx' : kind !== 'docx' && (accept === 'any' || (accept === 'pdf') === (kind === 'pdf')))
+export function allows(accept: Accept, kind: FileKind) {
+  if (accept === 'all') return true
+  if (kind === 'docx') return accept === 'word'
+  if (isVideo(kind)) return accept === 'media'
+  return accept === 'any' || accept === 'media' || accept === (kind === 'pdf' ? 'pdf' : 'image')
+}
 
 /** HEIC diubah menjadi JPG saat dipilih, sehingga semua alat bisa memakainya. */
 async function identify(original: File) {

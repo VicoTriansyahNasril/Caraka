@@ -24,12 +24,12 @@ Perlindungan ini berlaku selama file diolah di Caraka. Setelah hasilnya dibagika
 | Kelompok | Alat |
 |---|---|
 | Watermark | Teks atau gambar, satuan, penuh kecil atau besar, pojok, stempel, khusus KTP, template |
-| Ukuran dan format | Kompres (tingkat atau target KB), ubah format, edit gambar |
+| Ukuran dan format | Kompres (tingkat atau target KB), ubah format, edit gambar, perbaiki foto (kurangi noise, cahaya, ketajaman) |
 | Dokumen | PDF ke Word, Word ke PDF, baca teks (OCR), scan dokumen, tanda tangan |
 | PDF | Gabung, pisah, atur halaman, nomor halaman, gambar ke PDF, PDF ke gambar |
-| Privasi | Sensor permanen, hapus metadata, password (AES-256) |
+| Privasi | Sensor permanen, hapus metadata gambar, video, dan PDF (termasuk prompt dan tanda C2PA dari AI), password (AES-256) |
 
-File yang diterima: PDF, JPG, PNG, WebP, HEIC, dan DOCX. Batasan tiap alat ada di [docs/ARSITEKTUR.md](docs/ARSITEKTUR.md#batasan).
+File yang diterima: PDF, JPG, PNG, WebP, HEIC, dan DOCX. Hapus metadata juga menerima video MP4, MOV, WebM, dan MKV. Batasan tiap alat ada di [docs/ARSITEKTUR.md](docs/ARSITEKTUR.md#batasan).
 
 ## Menjalankan web
 

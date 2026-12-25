@@ -70,7 +70,7 @@ test('OCR: PDF hasil scan menjadi PDF yang bisa dicari', async ({ page }) => {
   scan.addPage([595, 842]).drawImage(await scan.embedPng((await paper(page, 'x.png')).buffer), { x: 0, y: 0, width: 595, height: 842 })
   await open(page, 'baca-teks')
   await page.getByTestId('file').setInputFiles({ name: 'scan.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await scan.save()) })
-  await page.getByText('Bisa dicari').click()
+  await page.getByText('Bisa dicari', { exact: true }).click()
   await run(page, /^Baca teks/, 60_000)
   const { data, name } = await save(page)
   expect(name).toBe('scan-ocr.pdf')
@@ -111,7 +111,7 @@ test('password: kunci, tolak password salah, buka dengan yang benar', async ({ p
 
   await page.getByRole('button', { name: 'Olah file lain' }).click()
   await page.getByTestId('file').setInputFiles(file)
-  await page.getByText('Buka kunci').click()
+  await page.getByText('Buka kunci', { exact: true }).click()
   await page.getByLabel('Password PDF ini').fill('salah')
   await page.getByRole('button', { name: /^Terapkan password/ }).click()
   await expect(page.getByText('Password salah.')).toBeVisible()

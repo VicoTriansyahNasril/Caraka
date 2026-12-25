@@ -4,11 +4,14 @@ import { formatSize } from '../lib/files'
 import { runJob } from '../lib/run'
 import { canSaveToDevice, isNative, saveOutputs, saveToDevice } from '../lib/save'
 import type { Job, Result } from '../lib/worker'
+import { GUIDES } from '../guide'
 import { type Tool, problem } from '../tools'
 import { Loading } from '../ui/Brand'
 import { Alert, Button } from '../ui/controls'
+import { Help } from '../ui/Help'
 import { Icon } from '../ui/Icon'
 import { Dropzone, FileList, type Item } from '../ui/files'
+import { EnhancePreview } from './EnhancePreview'
 import { Options } from './Options'
 import { Stage } from './Stage'
 import { WatermarkPreview } from './WatermarkPreview'
@@ -22,6 +25,7 @@ export function ToolPage({ tool, initial }: { tool: Tool; initial: Item[] }) {
   const [error, setError] = useState<AppError | null>(null)
   const abort = useRef<AbortController>(null)
   const top = useRef<HTMLHeadingElement>(null)
+  const guide = GUIDES[tool.id]
   const shown = items.find((i) => i.id === active) ?? items[0]
 
   useEffect(() => () => abort.current?.abort(), [])
@@ -44,8 +48,9 @@ export function ToolPage({ tool, initial }: { tool: Tool; initial: Item[] }) {
   }
 
   const heading = (text: string) => (
-    <div className="mb-5 flex items-center gap-2">
+    <div className="mb-5 flex items-center gap-2.5">
       <a href="#/" aria-label="Kembali ke daftar alat" className="-ml-2 grid size-11 place-items-center rounded-lg hover:bg-sunken"><Icon name="back" /></a>
+      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-sunken text-primary"><Icon name={tool.icon} /></span>
       <h1 ref={top} tabIndex={-1} className="font-title text-2xl font-semibold outline-none">{text}</h1>
     </div>
   )
@@ -66,19 +71,29 @@ export function ToolPage({ tool, initial }: { tool: Tool; initial: Item[] }) {
       {heading(tool.title)}
       {!items.length ? (
         <div className="mx-auto max-w-2xl">
+          <p className="mb-5 text-lg text-pretty">{guide.about}</p>
           <Dropzone accept={tool.accept} single={tool.single} camera={tool.camera} onAdd={setItems} />
           <p className="mt-4 flex items-center justify-center gap-2 text-sm text-muted"><Icon name="lock" size={18} />File tidak keluar dari perangkat ini.</p>
+          <div className="mt-8 rounded-2xl border border-line bg-surface p-5 sm:p-6"><Help guide={guide} /></div>
         </div>
       ) : (
         <div className="grid grid-cols-1 items-start gap-4 lg:gap-6 lg:grid-cols-[minmax(0,1fr)_23rem]">
           <div className="contents lg:block lg:min-w-0 lg:space-y-3">
             {job.op === 'watermark' && <WatermarkPreview item={shown} mark={job.mark} logo={job.logo} onMove={(x, y) => setJob({ ...job, mark: { ...job.mark, x, y } })} />}
+            {job.op === 'enhance' && <EnhancePreview item={shown} options={job.options} />}
             {tool.single && <Stage item={items[0]} job={job} onChange={setJob} />}
-            <FileList items={items} onChange={(next) => { setItems(next); if (tool.single) setJob(tool.job) }} ordered={tool.ordered} active={shown?.id} onPick={job.op === 'watermark' ? setActive : undefined} />
+            <FileList items={items} onChange={(next) => { setItems(next); if (tool.single) setJob(tool.job) }} ordered={tool.ordered} active={shown?.id} onPick={job.op === 'watermark' || job.op === 'enhance' ? setActive : undefined} />
             {!tool.single && <Dropzone compact accept={tool.accept} onAdd={(added) => setItems([...items, ...added])} />}
           </div>
-          <div className="space-y-5 lg:sticky lg:top-4">
+          <div className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-4">
             <Options job={job} onChange={setJob} hasPdf={items.some((i) => i.kind === 'pdf')} />
+            <details className="group rounded-xl border border-line bg-surface lg:order-last">
+              <summary className="flex min-h-11 list-none items-center justify-between px-4 font-semibold [&::-webkit-details-marker]:hidden">Cara pakai dan penjelasan<span className="transition group-open:rotate-90"><Icon name="right" size={18} /></span></summary>
+              <div className="border-t border-line p-4 text-sm lg:[&>div]:grid-cols-1 lg:[&_p]:col-span-1">
+                <p className="mb-5">{guide.about}</p>
+                <Help guide={guide} />
+              </div>
+            </details>
             {/* Tombol utama selalu terjangkau jempol, di atas garis home iPhone. */}
             <div className="sticky bottom-0 -mx-4 space-y-2 border-t border-line bg-bg px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:mx-0 sm:px-0 lg:static lg:border-0 lg:p-0">
               {error && <Alert title={error.message}>{error.hint}</Alert>}

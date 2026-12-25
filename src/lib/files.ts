@@ -10,11 +10,17 @@ export const MIME = {
   webp: 'image/webp',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   zip: 'application/zip',
+  mp4: 'video/mp4',
+  mov: 'video/quicktime',
+  webm: 'video/webm',
+  mkv: 'video/x-matroska',
 } as const
 
 export type ImageExt = 'jpg' | 'png' | 'webp'
 export type Kind = 'pdf' | ImageExt
-export type FileKind = Kind | 'docx'
+export type VideoExt = 'mp4' | 'mov' | 'webm' | 'mkv'
+export type FileKind = Kind | 'docx' | VideoExt
+export const isVideo = (kind: FileKind | null): kind is VideoExt => /^(mp4|mov|webm|mkv)$/.test(kind ?? '')
 
 /** Jenis file dibaca dari isinya, karena ekstensi bisa salah. */
 export async function sniff(file: Blob): Promise<FileKind | null> {
@@ -24,6 +30,9 @@ export async function sniff(file: Blob): Promise<FileKind | null> {
   if (ascii.startsWith('\x89PNG')) return 'png'
   if (ascii.startsWith('RIFF') && ascii.slice(8, 12) === 'WEBP') return 'webp'
   if (ascii.startsWith('PK\x03\x04') && (/\.docx$/i.test((file as File).name ?? '') || ascii.includes('word/'))) return 'docx'
+  if (ascii.startsWith('\x1a\x45\xdf\xa3')) return ascii.includes('webm') ? 'webm' : 'mkv'
+  if (/^.{4}ftyp(?!avi|hei|hev|mif1|msf1|M4[AB])/s.test(ascii)) return ascii.startsWith('qt  ', 8) ? 'mov' : 'mp4'
+  if (/^.{4}(moov|mdat|wide)/s.test(ascii)) return 'mov'
   return ascii.includes('%PDF-') ? 'pdf' : null
 }
 

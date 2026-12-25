@@ -1,7 +1,8 @@
 import { PDFDocument, PDFName, type PDFPage, StandardFonts, degrees } from '@cantoo/pdf-lib'
 import { AppError } from './errors'
-import { type Bytes, type ImageExt, type Kind, type Output, MIME, baseName, parseRanges } from './files'
+import { type Bytes, type ImageExt, type Kind, type Output, type VideoExt, MIME, baseName, formatSize, isVideo, parseRanges } from './files'
 import { decode, encode, toCanvas } from './image'
+import { describe, stripImage, stripJpeg, stripVideo } from './metadata'
 import { type Progress, load, save } from './pdf'
 import { openPdf } from './pdfOpen'
 import { type Look, type Point, straighten } from './scan'
@@ -142,62 +143,11 @@ export async function editImage(file: File, kind: ImageExt, edit: ImageEdit): Pr
 
 /* ---------- Hapus metadata tanpa menurunkan kualitas ---------- */
 
-const join = (parts: Uint8Array[]) => {
-  const all = new Uint8Array(parts.reduce((n, p) => n + p.length, 0))
-  let at = 0
-  for (const p of parts) all.set(p, at), at += p.length
-  return all
-}
-const tag = (b: Uint8Array, at: number) => String.fromCharCode(...b.subarray(at, at + 4))
+/** Seluruh video dibaca ke memori, dan memori HP lebih kecil. */
+const MAX_VIDEO = /iPhone|iPad|Android|Macintosh.*Mobile/.test(navigator.userAgent) ? 300e6 : 1e9
+const found = (gone: Uint8Array[]) => { const list = describe(gone); return list.length ? `Ditemukan dan dihapus: ${list.join(', ')}. ` : '' }
 
-export function stripJpeg(b: Uint8Array) {
-  const keep = [b.subarray(0, 2)]
-  let i = 2
-  while (i + 4 <= b.length && b[i] === 0xff) {
-    const marker = b[i + 1]
-    if (marker === 0xda) break
-    const size = 2 + ((b[i + 2] << 8) | b[i + 3])
-    // APP0 (JFIF), APP2 (profil warna), dan APP14 (Adobe) dibutuhkan agar warnanya tetap benar.
-    const meta = (marker >= 0xe1 && marker <= 0xef && marker !== 0xe2 && marker !== 0xee) || marker === 0xfe
-    if (!meta) keep.push(b.subarray(i, i + size))
-    i += size
-  }
-  // Data setelah akhir gambar (misalnya foto kedua atau video Live Photo) ikut dibuang.
-  let end = b.length
-  for (let j = i; j < b.length - 1; j++) if (b[j] === 0xff && b[j + 1] === 0xd9) { end = j + 2; break }
-  return join([...keep, b.subarray(i, end)])
-}
-
-export function stripPng(b: Uint8Array) {
-  const keep = [b.subarray(0, 8)]
-  const view = new DataView(b.buffer, b.byteOffset, b.length)
-  for (let i = 8; i + 12 <= b.length; ) {
-    const size = 12 + view.getUint32(i)
-    const type = tag(b, i + 4)
-    if (!['tEXt', 'zTXt', 'iTXt', 'eXIf', 'tIME'].includes(type)) keep.push(b.subarray(i, i + size))
-    i += size
-    if (type === 'IEND') break
-  }
-  return join(keep)
-}
-
-export function stripWebp(b: Uint8Array) {
-  const keep = [b.slice(0, 12)]
-  const view = new DataView(b.buffer, b.byteOffset, b.length)
-  for (let i = 12; i + 8 <= b.length; ) {
-    const size = 8 + view.getUint32(i + 4, true)
-    const padded = size + (size & 1)
-    const chunk = b.slice(i, i + padded)
-    if (tag(b, i) === 'VP8X') chunk[8] &= ~0b1100
-    if (!['EXIF', 'XMP '].includes(tag(b, i))) keep.push(chunk)
-    i += padded
-  }
-  const all = join(keep)
-  new DataView(all.buffer).setUint32(4, all.length - 8, true)
-  return all
-}
-
-export async function stripMetadata(file: File, kind: Kind): Promise<Output> {
+export async function stripMetadata(file: File, kind: Kind | VideoExt): Promise<Output> {
   if (kind === 'pdf') {
     const doc = await load(file)
     doc.context.trailerInfo.Info = undefined
@@ -208,15 +158,21 @@ export async function stripMetadata(file: File, kind: Kind): Promise<Output> {
     for (const page of await clean.copyPages(doc, doc.getPageIndices())) clean.addPage(page)
     return out(file, 'tanpa-metadata', 'pdf', await save(clean), 'Judul, penulis, dan riwayat pembuatan dihapus. Daftar isi samping ikut hilang.')
   }
+  if (isVideo(kind) && file.size > MAX_VIDEO) throw new AppError(`Video ini terlalu besar (${formatSize(file.size)}).`, `Batas di perangkat ini ${formatSize(MAX_VIDEO)}. Potong videonya dulu, atau pakai komputer.`)
   const bytes = new Uint8Array(await file.arrayBuffer())
+  const gone: Uint8Array[] = []
+  if (isVideo(kind)) {
+    if (!stripVideo(bytes, kind, gone)) throw new AppError('Video tidak bisa dibaca, kemungkinan rusak atau belum selesai diunduh.', 'Coba putar file aslinya, lalu unduh atau salin ulang.')
+    return out(file, 'tanpa-metadata', kind, bytes, `${found(gone)}Kualitas video dan suara tidak berubah.`)
+  }
+  const clean = stripImage(bytes, kind, gone)
   if (kind === 'jpg') {
     // Orientasi foto disimpan di EXIF: bila foto bergantung padanya, putarannya dijadikan permanen dulu.
-    const [shown, raw] = await Promise.all([decode(file), createImageBitmap(new Blob([stripJpeg(bytes)]))])
-    const turned = shown.width !== raw.width || orientation(bytes) > 1
-    if (turned) return out(file, 'tanpa-metadata', 'jpg', await encode(toCanvas(shown), 'jpg', 95), 'Arah foto disimpan permanen, lokasi dan data kamera dihapus.')
-    return out(file, 'tanpa-metadata', 'jpg', stripJpeg(bytes), 'Lokasi dan data kamera dihapus, kualitas gambar tidak berubah.')
+    const [shown, raw] = await Promise.all([decode(file), createImageBitmap(new Blob([clean]))])
+    if (shown.width !== raw.width || orientation(bytes) > 1)
+      return out(file, 'tanpa-metadata', 'jpg', stripJpeg(await encode(toCanvas(shown), 'jpg', 95)), `${found(gone)}Arah foto disimpan permanen.`)
   }
-  return out(file, 'tanpa-metadata', kind, kind === 'png' ? stripPng(bytes) : stripWebp(bytes), 'Metadata dihapus, kualitas gambar tidak berubah.')
+  return out(file, 'tanpa-metadata', kind, clean, `${found(gone)}Kualitas gambar tidak berubah.`)
 }
 
 /** Nilai orientasi EXIF 1 sampai 8, atau 1 bila tidak ada. */

@@ -45,10 +45,12 @@ const T = {
   'ubah-format': async () => { await files([FXF('iphone.heic', 'image/heic')]); await wait(() => /iphone/i.test(document.body.innerText), 'heic terbaca'); await text('WebP'); await run(/^Ubah format/); await save() },
   sensor: async () => { await files([FXF('surat.pdf')]); await drag(await stage(), [0.05, 0.08], [0.6, 0.16]); await run(/^Sensor permanen/); await save() },
   'password-pdf': async () => { await files([FXF('b.pdf')]); await fill(await label(/Password baru/), 'Rahasia#1'); await run(/^Terapkan password/); await save() },
+  'perbaiki-foto': async () => { await files([await paper('gelap.png', true)]); await wait(() => document.querySelector('canvas[aria-label="Sesudah diperbaiki"]'), 'pratinjau'); await run(/^Perbaiki$/); await save() },
+  'metadata-video': async () => { await open('hapus-metadata'); await files([FXF('asal.mov', 'video/quicktime')]); await run(/^Hapus metadata/); await save() },
   'hapus-metadata': async () => { await files([FXF('meta.pdf')]); await run(/^Hapus metadata/); await save() },
 }
 const write = (done) => native('Filesystem', 'writeFile', { path: 'hasil/hasil.json', directory: 'DOCUMENTS', recursive: true, encoding: 'utf8', data: JSON.stringify({ done, ua: navigator.userAgent, results, hashes, log }) })
 ;(async () => { await zz(2500); const only = window.ONLY
-  for (const [id, f] of Object.entries(T)) { if (only && !only.includes(id)) continue; tool = id; const t = performance.now(), from = log.length; try { if (id !== 'baca-teks-pdf') await open(id); await f(); results.push({ id, ok: true, saved, ms: Math.round(performance.now() - t) }) } catch (e) { results.push({ id, ok: false, error: String(e.message || e), ms: Math.round(performance.now() - t) }) } results.at(-1).log = log.slice(from).filter(([k, m]) => k !== 'log' && !/OS-PLUG-FILE/.test(m)); await write(false) }
+  for (const [id, f] of Object.entries(T)) { if (only && !only.includes(id)) continue; tool = id; const t = performance.now(), from = log.length; try { if (id !== 'baca-teks-pdf' && id !== 'metadata-video') await open(id); await f(); results.push({ id, ok: true, saved, ms: Math.round(performance.now() - t) }) } catch (e) { results.push({ id, ok: false, error: String(e.message || e), ms: Math.round(performance.now() - t) }) } results.at(-1).log = log.slice(from).filter(([k, m]) => k !== 'log' && !/OS-PLUG-FILE/.test(m)); await write(false) }
   await write(true); document.title = 'SELESAI' })()
 })()

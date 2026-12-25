@@ -34,6 +34,8 @@ const C = {
   'ubah-format': () => R('ubah-format/iphone-kompres.webp').subarray(8, 12).toString() === 'WEBP' && dim('ubah-format/iphone-kompres.webp'),
   sensor: async () => { const t = await plain('sensor/surat-sensor.pdf'); return !t.includes(hex('Isi halaman 1')) && !/\bT[jJ]\b/.test(t) && (await n('sensor/surat-sensor.pdf')) === 3 },
   'password-pdf': async () => { try { await pdf('password-pdf/b-terkunci.pdf'); return false } catch (e) { return /encrypt/i.test(e.message) && (await PDFDocument.load(R('password-pdf/b-terkunci.pdf'), { password: 'Rahasia#1' })).getPageCount() === 2 } },
+  'perbaiki-foto': () => dim('perbaiki-foto/gelap-diperbaiki.png'),
+  'metadata-video': () => { const b = R('metadata-video/asal-tanpa-metadata.mov'); return b.length === 14299 && !/kucing|Google|106\.8/.test(b.toString('latin1')) },
   'hapus-metadata': async () => (await pdf('hapus-metadata/meta-tanpa-metadata.pdf')).getAuthor() === undefined,
 }
 let failed = bad.length || !same || d.results.some((r) => !r.ok)

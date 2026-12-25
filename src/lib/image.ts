@@ -1,6 +1,7 @@
 import encodeJpeg from '@jsquash/jpeg/encode'
 import encodeWebp from '@jsquash/webp/encode'
 import initOxipng, { optimise } from '@jsquash/oxipng/codec/pkg/squoosh_oxipng.js'
+import { type Enhance, enhance, measure } from './enhance'
 import { AppError } from './errors'
 import { type Bytes, type ImageExt, type Output, MIME, baseName, formatSize } from './files'
 import { type Watermark, drawWatermark } from './watermark'
@@ -105,6 +106,15 @@ export async function compressImage(file: File, kind: ImageExt, opts: CompressOp
 const keep = async (file: File, kind: ImageExt): Promise<Output> => ({
   name: `${baseName(file.name)}-kompres.${kind}`, type: MIME[kind], data: new Uint8Array(await file.arrayBuffer()),
 })
+
+export async function enhanceImage(file: File, kind: ImageExt, options: Enhance, progress: (f: number) => void): Promise<Output> {
+  const img = await decode(file)
+  const canvas = toCanvas(img)
+  const small = toCanvas(img, Math.min(1, 400 / Math.max(img.width, img.height)))
+  img.close()
+  enhance(canvas, options, measure(small.getContext('2d')!.getImageData(0, 0, small.width, small.height).data), (f) => progress(f * 0.9))
+  return { name: `${baseName(file.name)}-diperbaiki.${kind}`, type: MIME[kind], data: await encode(canvas, kind, 92), note: `${canvas.width} x ${canvas.height} piksel.` }
+}
 
 export async function watermarkImage(file: File, kind: ImageExt, mark: Watermark, logo?: ImageBitmap): Promise<Output> {
   const img = await decode(file)

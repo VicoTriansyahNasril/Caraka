@@ -34,6 +34,19 @@ export function Options({ job, onChange, hasPdf }: Props) {
         </>
       )
     }
+    case 'enhance': {
+      const set = (o: Partial<typeof job.options>) => onChange({ ...job, options: { ...job.options, ...o } })
+      return (
+        <>
+          <Choices label="Kurangi noise" columns={2} value={job.options.denoise} onChange={(denoise) => set({ denoise })} options={[{ value: 0, label: 'Tidak' }, { value: 1, label: 'Ringan' }, { value: 2, label: 'Sedang' }, { value: 3, label: 'Kuat', hint: 'Detail halus berkurang' }]} />
+          <div>
+            <Toggle label="Perbaiki cahaya dan kontras" checked={job.options.light} onChange={(light) => set({ light })} />
+            <Toggle label="Pertajam" checked={job.options.sharpen} onChange={(sharpen) => set({ sharpen })} />
+          </div>
+          <p className="text-sm text-muted">Foto yang sangat buram tidak bisa dikembalikan sepenuhnya, karena alat ini tidak mengarang detail baru.</p>
+        </>
+      )
+    }
     case 'word':
       return <p className="text-sm text-muted">Paragraf, daftar, tabel bergaris, dan gambar menjadi isi Word biasa yang bisa diedit. Tata letak yang rumit bisa sedikit bergeser.</p>
     case 'merge':
@@ -87,7 +100,12 @@ export function Options({ job, onChange, hasPdf }: Props) {
         </>
       )
     case 'strip':
-      return <p className="text-sm text-muted">Lokasi GPS, jenis kamera, waktu, judul, dan nama pembuat dihapus. Isi yang terlihat tidak berubah.</p>
+      return (
+        <div className="space-y-2 text-sm text-muted">
+          <p>Lokasi GPS, jenis kamera, waktu, judul, dan nama pembuat dihapus. Pada gambar dan video buatan AI, prompt, nama model, dan tanda C2PA juga dihapus. Isi yang terlihat tidak berubah.</p>
+          <p>Watermark tak terlihat seperti SynthID menyatu dengan gambarnya, jadi tidak ikut hilang.</p>
+        </div>
+      )
     case 'toImages':
       return (
         <>

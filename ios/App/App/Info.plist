@@ -24,6 +24,8 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Kamera dipakai hanya saat kamu memilih mengambil foto untuk diolah di perangkat ini.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Mikrofon dipakai hanya saat kamu merekam video untuk diolah di perangkat ini.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Izin ini dipakai untuk menyimpan gambar hasil ke Foto saat kamu memintanya.</string>
 	<key>UIApplicationSceneManifest</key>
