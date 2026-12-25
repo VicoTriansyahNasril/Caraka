@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dari "2 Simbol C/caraka-simbol-warna.svg dan caraka-simbol-latar-gelap.svg" -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="1500"
+    android:viewportHeight="1500">
+    <group android:translateX="412" android:translateY="1100" android:scaleX="1" android:scaleY="1">
+        <path android:fillColor="@color/simbol" android:pathData="M675 -222C641 -98 534 0 348 0C155 0 0 -157 0 -350C0 -542 155 -700 348 -700C534 -700 641 -602 675 -478L534 -462C504 -537 445 -576 348 -576C232 -576 138 -474 138 -350C138 -226 232 -124 348 -124C445 -124 504 -163 534 -238Z" />
+        <group android:translateX="364" android:translateY="-350" android:rotation="45">
+            <path android:fillColor="@color/kelopak" android:pathData="M0 -16C60 -51 71 -115 0 -161C-71 -115 -60 -51 0 -16Z" />
+        </group>
+        <group android:translateX="364" android:translateY="-350" android:rotation="135">
+            <path android:fillColor="@color/kelopak" android:pathData="M0 -16C60 -51 71 -115 0 -161C-71 -115 -60 -51 0 -16Z" />
+        </group>
+        <group android:translateX="364" android:translateY="-350" android:rotation="225">
+            <path android:fillColor="@color/kelopak" android:pathData="M0 -16C60 -51 71 -115 0 -161C-71 -115 -60 -51 0 -16Z" />
+        </group>
+        <group android:translateX="364" android:translateY="-350" android:rotation="315">
+            <path android:fillColor="@color/kelopak" android:pathData="M0 -16C60 -51 71 -115 0 -161C-71 -115 -60 -51 0 -16Z" />
+        </group>
+    </group>
+</vector>

@@ -7,7 +7,7 @@ Tampilan (src/pages, src/ui)
    -> runJob()  src/lib/run.ts       satu Web Worker per pekerjaan
    -> worker.ts                      memeriksa isi file, memilih mesin
    -> mesin (image, pdf, docx, ...)  dimuat hanya saat dibutuhkan
-   -> saveOutputs()  src/lib/save.ts unduh di web, menu bagikan di HP
+   -> saveOutputs()  src/lib/save.ts unduh di web, folder Download di Android, menu berbagi di iOS
 ```
 
 Membatalkan pekerjaan berarti menghentikan worker-nya, sehingga memori langsung dilepas. Pengecualian: Word ke PDF berjalan di halaman karena membutuhkan browser untuk menata teks.
@@ -26,6 +26,7 @@ Membatalkan pekerjaan berarti menghentikan worker-nya, sehingga memori langsung 
 | `src/lib/ocr.ts`, `scan.ts` | OCR dan pelurusan foto dokumen |
 | `src/lib/wordToPdf.ts` | Word ke PDF |
 | `src/lib/errors.ts` | Pesan kesalahan: apa yang terjadi dan apa yang bisa dilakukan |
+| `public/tema.js` | Memasang tema sebelum halaman digambar, supaya tidak ada kilatan terang |
 | `src/sw.js` | Mode offline. Versi dan daftar file diisi saat build |
 
 ## Keputusan
@@ -45,7 +46,7 @@ Membatalkan pekerjaan berarti menghentikan worker-nya, sehingga memori langsung 
 
 ## Batasan
 
-- PDF ke Word: warna teks, arsiran sel, dan gambar vektor tidak terbawa. Tabel tanpa garis menjadi baris bertab. Dua kolom menjadi satu alur. Ukuran semua halaman mengikuti halaman pertama.
+- PDF ke Word: dua kolom menjadi satu alur. Sebagian tabel yang hanya punya garis pemisah tetap menjadi teks. Garis lepas, bingkai kotak teks, dan gradasi tidak terbawa. Header dan footer bagian pertama dipakai di seluruh dokumen. Nomor halaman Romawi tetap berada di isi.
 - Word ke PDF: font diganti Helvetica, Times, atau Courier. Karakter di luar huruf Latin menjadi tanda tanya. Header dan footer belum diuji menyeluruh.
 - OCR bisa salah baca, terutama pada angka, tulisan tangan, dan foto buram.
 - Kompres PDF melewati gambar CMYK, warna berindeks, dan 1-bit.

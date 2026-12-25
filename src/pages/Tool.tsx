@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AppError, toAppError } from '../lib/errors'
 import { formatSize } from '../lib/files'
 import { runJob } from '../lib/run'
-import { saveOutputs } from '../lib/save'
+import { canSaveToDevice, isNative, saveOutputs, saveToDevice } from '../lib/save'
 import type { Job, Result } from '../lib/worker'
 import { type Tool, problem } from '../tools'
 import { Loading } from '../ui/Brand'
@@ -25,6 +25,7 @@ export function ToolPage({ tool, initial }: { tool: Tool; initial: Item[] }) {
   const shown = items.find((i) => i.id === active) ?? items[0]
 
   useEffect(() => () => abort.current?.abort(), [])
+  useEffect(() => setError(null), [job, items])
   useEffect(() => { if (results) top.current?.focus() }, [results])
 
   const start = async () => {
@@ -69,7 +70,7 @@ export function ToolPage({ tool, initial }: { tool: Tool; initial: Item[] }) {
           <p className="mt-4 flex items-center justify-center gap-2 text-sm text-muted"><Icon name="lock" size={18} />File tidak keluar dari perangkat ini.</p>
         </div>
       ) : (
-        <div className="grid items-start gap-4 lg:gap-6 lg:grid-cols-[minmax(0,1fr)_23rem]">
+        <div className="grid grid-cols-1 items-start gap-4 lg:gap-6 lg:grid-cols-[minmax(0,1fr)_23rem]">
           <div className="contents lg:block lg:min-w-0 lg:space-y-3">
             {job.op === 'watermark' && <WatermarkPreview item={shown} mark={job.mark} logo={job.logo} onMove={(x, y) => setJob({ ...job, mark: { ...job.mark, x, y } })} />}
             {tool.single && <Stage item={items[0]} job={job} onChange={setJob} />}
@@ -107,29 +108,50 @@ function Working({ progress, onCancel }: { progress: number; onCancel: () => voi
 
 function Results({ results, zipName }: { results: Result[]; zipName: string }) {
   const [error, setError] = useState<AppError | null>(null)
+  const [saved, setSaved] = useState(false)
+  // Menu berbagi dan file besar butuh waktu; ketukan berulang tidak boleh menyimpan dua kali.
+  const [busy, setBusy] = useState(false)
   const outputs = results.flatMap((r) => r.outputs)
-  const save = (list = outputs) => {
+  const count = outputs.length > 1 ? ` semua (${outputs.length} file${isNative ? '' : ', ZIP'})` : ' hasil'
+  const attempt = async (task: Promise<void>, done = false) => {
     setError(null)
-    saveOutputs(list, zipName).catch((e) => setError(toAppError(e)))
+    setSaved(false)
+    setBusy(true)
+    try {
+      await task
+      setSaved(done)
+    } catch (e) {
+      setError(toAppError(e))
+    } finally {
+      setBusy(false)
+    }
   }
+  // Android menyimpan langsung ke folder Download; iPhone dan web memakai cara simpan bawaannya.
+  const save = (list = outputs) => void (canSaveToDevice ? attempt(saveToDevice(list), true) : attempt(saveOutputs(list, zipName)))
   return (
     <div className="space-y-4">
-      {outputs.length > 0 && <Button variant="primary" className="w-full" onClick={() => save()}><Icon name="save" />{outputs.length > 1 ? `Simpan semua (${outputs.length} file, ZIP)` : 'Simpan hasil'}</Button>}
+      {outputs.length > 0 && (
+        <div className="flex gap-2">
+          <Button variant="primary" className="flex-1" disabled={busy} onClick={() => save()}><Icon name="save" />{`Simpan${count}`}</Button>
+          {canSaveToDevice && <Button disabled={busy} onClick={() => void attempt(saveOutputs(outputs))}>Bagikan</Button>}
+        </div>
+      )}
+      {saved && <p role="status" className="font-semibold text-good">Tersimpan di Download/Caraka.</p>}
       {error && <Alert title={error.message}>{error.hint}</Alert>}
       <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
         {results.flatMap((r, i) => r.error
           ? [<li key={i} className="p-3 text-sm"><b className="block truncate">{r.source}</b><span className="font-semibold text-danger">{r.error.message}</span> {r.error.hint}</li>]
           : r.outputs.map((o, j) => {
-            const saved = r.outputs.length === 1 ? 1 - o.data.length / r.size : 0
+            const smaller = r.outputs.length === 1 ? 1 - o.data.length / r.size : 0
             return (
               <li key={`${i}-${j}`} className="flex items-center gap-3 py-2 pr-1 pl-3">
                 <div className="min-w-0 flex-1 text-sm">
                   <b className="block truncate font-semibold">{o.name}</b>
                   <span className="text-muted">{formatSize(o.data.length)}</span>
-                  {saved >= 0.01 && <span className="font-semibold text-good"> lebih kecil {Math.round(saved * 100)}% dari {formatSize(r.size)}</span>}
+                  {smaller >= 0.01 && <span className="font-semibold text-good"> lebih kecil {Math.round(smaller * 100)}% dari {formatSize(r.size)}</span>}
                   {o.note && <span className="block text-muted">{o.note}</span>}
                 </div>
-                {outputs.length > 1 && <Button variant="bare" className="w-11 px-0!" aria-label={`Simpan ${o.name}`} onClick={() => save([o])}><Icon name="save" /></Button>}
+                {outputs.length > 1 && <Button variant="bare" className="w-11 px-0!" aria-label={`Simpan ${o.name}`} disabled={busy} onClick={() => save([o])}><Icon name="save" /></Button>}
               </li>
             )
           }))}

@@ -1,3 +1,4 @@
+import './polyfill'
 import jakarta from '@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2?url'
 import unbounded from '@fontsource-variable/unbounded/files/unbounded-latin-wght-normal.woff2?url'
 import { AppError, toAppError } from './errors'
@@ -15,7 +16,7 @@ export type Job =
   | { op: 'merge' }
   | { op: 'split'; mode: 'each' | 'ranges' | 'extract'; ranges: string }
   | { op: 'toPdf'; page: 'a4' | 'fit' }
-  | { op: 'organize'; plan: PagePlan[] }
+  | { op: 'organize'; plan?: PagePlan[] }
   | { op: 'number'; style: NumberStyle }
   | { op: 'sign'; box: Box; ink?: Blob }
   | { op: 'redact'; boxes: Box[] }
@@ -101,7 +102,7 @@ async function run(job: Job, files: File[], progress: Progress): Promise<Result[
       const extra = await import('./extra')
       return perFile(files, progress, async (f, p) => {
         await kindOf(f, 'pdf')
-        if (job.op === 'organize') return extra.organizePdf(f, job.plan)
+        if (job.op === 'organize') return extra.organizePdf(f, job.plan!)
         if (job.op === 'number') return extra.numberPdf(f, job.style)
         return extra.pdfToImages(f, assets, job.format, job.dpi, job.pages, p)
       })

@@ -28,7 +28,7 @@ export function Stage({ item, job, onChange }: Props) {
 
   if (error) return <Alert title={error.message}>{error.hint}</Alert>
   if (!doc) return <div className="grid min-h-60 place-items-center rounded-xl border border-line bg-sunken"><Loading /></div>
-  return job.op === 'organize' ? <Organizer doc={doc} plan={job.plan} onChange={(plan) => onChange({ ...job, plan })} /> : <PageEditor doc={doc} job={job} onChange={onChange} />
+  return job.op === 'organize' ? <Organizer doc={doc} plan={job.plan ?? []} onChange={(plan) => onChange({ ...job, plan })} /> : <PageEditor doc={doc} job={job} onChange={onChange} />
 }
 
 function PageEditor({ doc, job, onChange }: { doc: Preview; job: Job; onChange: (job: Job) => void }) {

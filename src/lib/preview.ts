@@ -1,4 +1,4 @@
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import workerUrl from './previewWorker?worker&url'
 import type { Item } from '../ui/files'
 
 const assets = new URL(`${import.meta.env.BASE_URL}pdfjs/`, document.baseURI).href

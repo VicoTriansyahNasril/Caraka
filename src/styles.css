@@ -60,12 +60,22 @@
 }
 
 @layer base {
-  html { -webkit-text-size-adjust: 100%; }
+  /* Kolom yang sedang diisi digulir sampai di atas tombol utama yang menempel di bawah layar. */
+  html { -webkit-text-size-adjust: 100%; scroll-padding-bottom: 7rem; }
   body {
     @apply bg-bg font-sans text-ink antialiased;
     min-height: 100dvh;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
     -webkit-tap-highlight-color: transparent;
+  }
+  /* Isi yang digulir tidak boleh lewat di belakang jam dan baterai pada layar tepi ke tepi. */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 10;
+    height: env(safe-area-inset-top);
+    background: var(--bg);
   }
   button, label, summary, [role='button'] { @apply cursor-pointer; touch-action: manipulation; }
   button:disabled { cursor: not-allowed; }

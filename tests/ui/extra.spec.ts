@@ -104,7 +104,7 @@ test('sensor gambar menghitamkan area yang ditandai saja', async ({ page }) => {
 test('PDF ke gambar dan hapus metadata', async ({ page }) => {
   await open(page, 'pdf-ke-gambar')
   await page.getByTestId('file').setInputFiles(await pdfFile('slide.pdf', 3))
-  await page.getByLabel('Halaman', { exact: false }).last().fill('2-3')
+  await page.getByPlaceholder('Semua halaman').fill('2-3')
   await run(page, /^Ubah ke gambar/)
   await expect(page.getByText('slide-hal-3.jpg')).toBeVisible()
   await expect(page.getByText('slide-hal-1.jpg')).toHaveCount(0)

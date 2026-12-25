@@ -120,6 +120,84 @@ test.describe('PDF ke Word', () => {
     expect(stops[0]).toBeTruthy()
     expect(get('Kegiatan penyaluran')!.xml).toMatch(/w:firstLine="[56]\d\d"/)
   })
+
+  const runsOf = (xml: string) => [...xml.matchAll(/<w:r>.*?<\/w:r>/gs)].map(([r]) => ({ xml: r, text: /<w:t[^>]*>([^<]*)/.exec(r)?.[1] ?? '', color: /<w:color w:val="(\w+)"/.exec(r)?.[1], bg: /<w:shd [^>]*w:fill="(\w+)"/.exec(r)?.[1] })).filter((r) => r.text)
+  const cellsOf = (xml: string) => [...xml.matchAll(/<w:tr>.*?<\/w:tr>/gs)].map(([r]) => [...r.matchAll(/<w:tc>.*?<\/w:tc>/gs)].map(([c]) => ({
+    text: runsOf(c).map((r) => r.text).join(''), color: runsOf(c)[0]?.color, shade: /<w:tcPr>.*?<w:shd [^>]*w:fill="(\w+)".*?<\/w:tcPr>/s.exec(c)?.[1]?.toLowerCase() })))
+
+  test('warna teks, sorotan, dan latar sel', async ({ page }) => {
+    const { xml, find: get, media } = await word(page, 'warna')
+    expect(media).toEqual([])
+    expect(runsOf(get('Judul Berwarna')!.xml)[0].color?.toLowerCase()).toBe('1f2fb8')
+    expect(runsOf(get('Status kegiatan')!.xml).map((r) => [r.text.trim(), r.color?.toLowerCase()])).toEqual([['Status kegiatan saat ini', 'auto'], ['terlambat dua minggu', 'c01020'], ['dari jadwal semula.', 'auto']])
+    expect(runsOf(get('kuning pucat')!.xml)[0].color).toBe('auto')
+    expect(runsOf(get('Batas akhir')!.xml).map((r) => [r.text, r.bg?.toLowerCase()])).toEqual([['Batas akhir ', undefined], ['tanggal 30 Mei', 'ffe45c'], [' tidak berubah.', undefined]])
+    expect(runsOf(get('pita gelap')!.xml)[0]).toMatchObject({ color: expect.stringMatching(/^ffffff$/i), bg: expect.stringMatching(/^12305c$/i) })
+    const rows = cellsOf(xml)
+    expect(rows.map((r) => r.map((c) => c.text))).toEqual([['No', 'Kegiatan', 'Status'], ['1', 'Pendataan', 'Selesai'], ['2', 'Verifikasi', 'Selesai'], ['3', 'Penyaluran', ''], ['4', 'Evaluasi', '']])
+    expect(rows[0].every((c) => c.shade === '1f2fb8' && c.color?.toLowerCase() === 'ffffff')).toBe(true)
+    // Sel kosong pun membawa latarnya.
+    expect(rows.slice(1).map((r) => r.map((c) => c.shade))).toEqual([1, 2, 3, 4].map((n) => Array(3).fill(n % 2 ? undefined : 'eef1ff')))
+  })
+
+  test('diagram vektor menjadi gambar beserta labelnya, teks lain tetap teks', async ({ page }) => {
+    const { paras, media, files, xml } = await word(page, 'diagram')
+    expect(media).toHaveLength(4)
+    const texts = paras.map((p) => p.text).filter(Boolean)
+    expect(texts.map((t) => t.slice(0, 20))).toEqual(['YAYASAN CARAKA', 'Jalan Merdeka 10, Pu', 'Kegiatan penyaluran ', 'Gambar 1. Penerima b', 'Kegiatan penyaluran ', 'Susunan panitia diga', 'Catatan: Kegiatan pe'])
+    const blue: [number[], number[]] = [[20, 35, 170], [45, 60, 200]]
+    const shots = await Promise.all(media.map((m) => find(page, Buffer.from(files[m]).toString('base64'), `image/${m.endsWith('png') ? 'png' : 'jpeg'}`, blue)))
+    // Logo, diagram batang, dan diagram lingkaran memuat biru; bagan organisasi tidak.
+    expect(shots.filter((s) => s.count > 500)).toHaveLength(3)
+    expect(shots.every((s) => s.width >= 80 && s.height >= 80)).toBe(true)
+    const order = ['YAYASAN', 'Gambar 1.', 'Susunan panitia', 'Catatan'].map((s) => xml.indexOf(s))
+    const drawings = [...xml.matchAll(/<w:drawing>/g)].map((m) => m.index)
+    expect(drawings.map((d) => order.filter((o) => o < d).length)).toEqual([0, 1, 2, 3])
+  })
+
+  test('kop surat: logo di samping teks tengah, grafik garis dalam bingkai bukan tabel', async ({ page }) => {
+    const { xml, paras, media, find: get } = await word(page, 'kop')
+    expect(media).toHaveLength(2)
+    expect(cellsOf(xml)).toHaveLength(1)
+    expect(paras.map((p) => p.text)).toEqual(expect.arrayContaining(['PEMERINTAH KABUPATEN BANYUMAS', 'DINAS SOSIAL\nJalan Merdeka 10, Purwokerto', 'Kalimat setelah grafik garis.']))
+    expect(get('DINAS SOSIAL')!.xml).toContain('<w:jc w:val="center"/>')
+    expect(paras.filter((p) => /^\d+$/.test(p.text))).toEqual([])
+  })
+
+  test('tabel dari persegi per sel tetap tabel', async ({ page }) => {
+    const { xml, media } = await word(page, 'sel-persegi')
+    expect(media).toEqual([])
+    const rows = cellsOf(xml)
+    expect(rows.map((r) => r.map((c) => c.text))).toEqual([1, 2, 3, 4, 5].map((r) => [1, 2, 3, 4].map((c) => `Sel ${r}.${c}`)))
+    expect(rows.map((r) => !!r[0].shade)).toEqual([true, false, false, false, false])
+  })
+
+  test('halaman tegak dan mendatar menjadi bagian Word tersendiri', async ({ page }) => {
+    const { xml, files } = await word(page, 'campuran')
+    const sections = [...xml.matchAll(/<w:sectPr.*?<\/w:sectPr>/gs)].map(([s]) => s)
+    const sizes = sections.map((s) => /<w:pgSz[^>]*w:w="(\d+)"[^>]*w:h="(\d+)"[^>]*w:orient="(\w+)"/.exec(s)!.slice(1))
+    expect(sizes.map(([w, h, o]) => [+w > +h, o])).toEqual([[false, 'portrait'], [true, 'landscape'], [false, 'portrait']])
+    expect(sections.map((s) => /w:start="1"/.test(s))).toEqual([true, false, false])
+    expect(xml).not.toContain('pageBreakBefore')
+    const cuts = [...xml.matchAll(/<w:sectPr/g)].map((m) => m.index)
+    expect(xml.indexOf('Lampiran Mendatar')).toBeGreaterThan(cuts[0])
+    expect(xml.indexOf('Kolom 9')).toBeLessThan(cuts[1])
+    expect(xml.indexOf('Kembali Tegak')).toBeGreaterThan(cuts[1])
+    expect(xml).not.toContain('Halaman ')
+    expect(Object.keys(files).filter((f) => /^word\/footer\d/.test(f)).length).toBeGreaterThan(0)
+  })
+
+  test('kolom sejajar tanpa garis menjadi tabel, label dan nilai tidak', async ({ page }) => {
+    const { xml, paras } = await word(page, 'sejajar')
+    const tables = [...xml.matchAll(/<w:tbl>.*?<\/w:tbl>/gs)].map(([t]) => t)
+    expect(tables).toHaveLength(2)
+    for (const [i, last] of ['Tas sekolah', 'Sepatu'].entries()) {
+      expect(cellsOf(tables[i]).map((r) => r.map((c) => c.text))).toEqual([['No', 'Uraian barang', 'Jumlah', 'Harga'], ['1', 'Buku tulis isi 38 lembar untuk siswa kelas satu sampai enam', '1.200', '4.500.000'], ['2', 'Pensil', '600', '900.000'], ['3', last, '85', '12.750.000']])
+      expect(tables[i].match(/<w:jc w:val="right"\/>/g)).toHaveLength(8)
+    }
+    expect(tables.map((t) => /<w:insideH w:val="(\w+)"/.exec(t)?.[1])).toEqual(['none', 'single'])
+    expect(paras.map((p) => p.text)).toEqual(expect.arrayContaining(['Nama\t:\tSiti Rahmawati', 'Telepon\t:\t0281 123']))
+  })
 })
 
 test.describe('watermark', () => {
@@ -266,6 +344,7 @@ test('setiap file bermasalah punya pesan dan saran yang jelas', async ({ page })
     [{ op: 'merge' }, 'rusak.pdf', /"rusak.pdf" tidak bisa dibaca/], [{ op: 'merge' }, 'terkunci.pdf', /"terkunci.pdf" dikunci dengan password/],
     [{ op: 'toPdf', page: 'a4' }, 'laporan.pdf', /"laporan.pdf": Isi file ini bukan JPG, PNG, atau WebP/],
     [{ op: 'word' }, 'scan.pdf', /hasil scan/],
+    [wm, 'dibatasi.pdf', /^Pemilik PDF ini membatasi perubahan\.$/], [strong, 'dibatasi.pdf', /^Pemilik PDF ini membatasi perubahan\.$/],
     [{ op: 'watermark', mark, pages: '9' }, 'putar.pdf', /Halaman "9" di luar jangkauan/],
   ]
   for (const [job, name, message] of cases) {
@@ -274,6 +353,8 @@ test('setiap file bermasalah punya pesan dan saran yang jelas', async ({ page })
     expect(results[0].error?.message, `${job.op} ${name}`).toMatch(message)
     expect(results[0].error!.hint.length, `${job.op} ${name}`).toBeGreaterThan(15)
   }
+  // Membaca isinya tetap boleh.
+  expect((await run(page, { op: 'word' }, ['dibatasi.pdf'])).results[0].error).toBeUndefined()
   // Satu file gagal tidak menghentikan file lain.
   const { results } = await run(page, { op: 'word' }, ['rusak.pdf', 'surat.pdf'])
   expect(results.map((r) => [r.source, !!r.error, r.outputs.length])).toEqual([['rusak.pdf', true, 0], ['surat.pdf', false, 1]])

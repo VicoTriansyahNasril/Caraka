@@ -69,11 +69,16 @@ const inTurn = (task: () => Promise<void>): Promise<void> => {
 async function share(outputs: Output[]) {
   const files = await writeCache(outputs)
   const { Share } = await import('@capacitor/share')
+  // iOS bisa meneruskan ketukan di luar lembar berbagi ke halaman di belakangnya, misalnya ke "Olah file lain".
+  const page = android ? null : document.getElementById('root')
   try {
+    if (page) page.inert = true
     await Share.share({ files, dialogTitle: 'Simpan atau bagikan' })
   } catch (e) {
     // Menutup lembar berbagi bukan kesalahan.
     if (!/cancel/i.test(reason(e))) throw new AppError('Menu berbagi gagal dibuka.', 'Coba lagi. Kalau tetap gagal, tutup lalu buka lagi aplikasinya.')
+  } finally {
+    if (page) page.inert = false
   }
 }
 

@@ -1,0 +1,23 @@
+# Progres
+
+Diperbarui 25 Desember 2026. Riwayat lengkap ada di `git log`.
+
+## Selesai dan lolos tes otomatis
+- V1: watermark, kompres, PDF ke Word, gabung, pisah, gambar ke PDF, ZIP, tema, offline
+- V2: atur halaman, nomor halaman, PDF ke gambar, tanda tangan, sensor, metadata, template, edit gambar, ubah format, HEIC
+- V3: OCR, scan dokumen, password, Word ke PDF
+- PDF ke Word: warna teks, arsiran sel, gambar vektor, campuran halaman tegak dan mendatar
+- Dukungan WebView dan Safari lama lewat pdf.js legacy dan polyfill
+- Android: 35 tes di emulator (Android 15, WebView 124), termasuk 18 alat, kamera, dan tombol kembali
+- iOS: 18 alat dan 6 alur layar di simulator (iOS 27), lolos dua kali berturut-turut
+
+## Belum teruji
+- HP fisik, dan memotret di iPhone (kamera simulator tidak berfungsi)
+- iOS sebelum 27, Android selain 15, dan WebView 140 ke atas
+- Mode offline di Safari
+- Microsoft Word asli
+
+## Perlu pemilik
+- Uji di HP fisik dan di Microsoft Word
+- Akun developer dan penandatanganan aplikasi untuk Play Store dan App Store
+- Tinjau lisensi LGPL `heic-to` sebelum rilis

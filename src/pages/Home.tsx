@@ -8,7 +8,7 @@ export function Home({ onOpen }: { onOpen: (id: string, items: Item[]) => void }
   const fits = TOOLS.filter((t) => items.every((i) => allows(t.accept, i.kind)) && !(t.single && items.length > 1))
 
   return (
-    <div className="grid items-start gap-8 pt-2 lg:grid-cols-[4fr_6fr] lg:gap-12 lg:pt-8">
+    <div className="grid grid-cols-1 items-start gap-8 pt-2 lg:grid-cols-[minmax(0,4fr)_minmax(0,6fr)] lg:gap-12 lg:pt-8">
       <section className="lg:sticky lg:top-8">
         <h1 className="font-title text-3xl leading-tight font-semibold text-balance sm:text-4xl">Dokumenmu diolah, tetap di perangkatmu.</h1>
         <p className="mt-3 mb-6 max-w-prose text-muted">Tidak ada file yang diunggah, dan file aslimu tidak pernah diubah.</p>

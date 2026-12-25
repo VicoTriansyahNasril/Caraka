@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Hasil dari src/lib/save.ts. -->
+    <cache-path name="bagikan" path="bagikan/" />
+    <!-- Foto dari kamera, ditulis Capacitor untuk input capture. -->
+    <external-files-path name="foto" path="Pictures/" />
+</paths>

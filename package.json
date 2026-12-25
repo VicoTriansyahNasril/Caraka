@@ -12,7 +12,8 @@
     "test:e2e": "playwright test",
     "sync": "npm run build && CAP_TELEMETRY_DISABLED=1 cap sync",
     "android": "npm run sync && CAP_TELEMETRY_DISABLED=1 cap run android",
-    "ios": "npm run sync && CAP_TELEMETRY_DISABLED=1 cap run ios"
+    "ios": "npm run sync && CAP_TELEMETRY_DISABLED=1 cap run ios",
+    "test:ui": "playwright test -c playwright.ui.config.ts"
   },
   "dependencies": {
     "@cantoo/pdf-lib": "^2.11.1",

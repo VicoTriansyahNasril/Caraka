@@ -74,35 +74,8 @@ export async function signFile(file: File, kind: Kind, box: Box, ink: Blob): Pro
 
 /* ---------- Merender halaman PDF di dalam worker ---------- */
 
-class CanvasFactory {
-  create(width: number, height: number) {
-    const canvas = new OffscreenCanvas(width, height)
-    return { canvas, context: canvas.getContext('2d', { willReadFrequently: true })! }
-  }
-  reset(entry: { canvas: OffscreenCanvas }, width: number, height: number) {
-    entry.canvas.width = width
-    entry.canvas.height = height
-  }
-  destroy(entry: { canvas: OffscreenCanvas | null; context: unknown }) {
-    entry.canvas = entry.context = null
-  }
-  getNoAlphaContext(canvas: OffscreenCanvas) {
-    return canvas.getContext('2d', { alpha: false, willReadFrequently: true })
-  }
-}
-/** Filter SVG membutuhkan DOM; tanpa filter, hanya efek masker langka yang berbeda. */
-class FilterFactory {
-  addFilter() { return 'none' }
-  addHCMFilter() { return 'none' }
-  addAlphaFilter() { return 'none' }
-  addLuminosityFilter() { return 'none' }
-  addKnockoutFilter() { return 'none' }
-  addHighlightHCMFilter() { return 'none' }
-  destroy() {}
-}
-
 export async function eachPage(file: File, assets: string, dpi: number, pick: string, use: (canvas: OffscreenCanvas, index: number, size: { w: number; h: number }, count: number) => Promise<void>, progress: Progress) {
-  const task = await openPdf(file, assets, { CanvasFactory, FilterFactory })
+  const task = await openPdf(file, assets)
   const doc = await task.promise
   const wanted = pick.trim() ? [...new Set(parseRanges(pick, doc.numPages).flat())] : Array.from({ length: doc.numPages }, (_, i) => i)
   for (const [n, index] of wanted.entries()) {

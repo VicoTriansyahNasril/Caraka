@@ -127,8 +127,38 @@ test('tidak ada tampilan yang melebar ke samping di setiap alat', async ({ page 
   }
 })
 
+test('nama file panjang tidak melebarkan halaman', async ({ page }) => {
+  const file = { ...(await photo(page, 'a.jpg')), name: 'JPEG_20261225_011552_36058820798862101221234567890.jpg' }
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  await page.getByTestId('file').setInputFiles(file)
+  await expect(page.getByText(file.name)).toBeVisible()
+  expect(await overflow()).toBeLessThanOrEqual(0)
+  for (const [id, action] of [['scan', /^Buat hasil scan/], ['kompres', /^Kompres/]] as const) {
+    await open(page, id)
+    await page.getByTestId('file').setInputFiles(file)
+    await expect(page.getByText(file.name)).toBeVisible()
+    expect(await overflow(), id).toBeLessThanOrEqual(0)
+    await run(page, action)
+    expect(await overflow(), `${id} selesai`).toBeLessThanOrEqual(0)
+  }
+})
+
 test('file Word di halaman utama hanya menawarkan alat yang cocok', async ({ page }) => {
   await page.getByTestId('file').setInputFiles({ name: 'surat.docx', mimeType: '', buffer: Buffer.from('PK\x03\x04 word/') })
   await expect(page.getByRole('button', { name: /^Word ke PDF/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Watermark/ })).toHaveCount(0)
+})
+
+test('tema gelap terpasang sebelum halaman digambar, tanpa kilatan terang', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.addInitScript(() => {
+    new MutationObserver((_, o) => {
+      if (!document.body) return
+      o.disconnect()
+      ;(window as unknown as { early?: string }).early = document.documentElement.dataset.theme
+    }).observe(document, { childList: true, subtree: true })
+  })
+  await page.goto('./')
+  await expect(page.getByText('Atau mulai dari alatnya')).toBeVisible()
+  expect(await page.evaluate(() => (window as unknown as { early?: string }).early)).toBe('dark')
 })

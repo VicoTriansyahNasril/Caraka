@@ -11,10 +11,10 @@ const css = `<style>
   p { margin: 0 0 8pt } table { border-collapse: collapse; width: 100%; margin: 8pt 0 } td, th { border: 1px solid #333; padding: 4pt 6pt; vertical-align: top }
 </style>`
 
-async function html(page: Page, name: string, body: string, numbered = false) {
+async function html(page: Page, name: string, body: string, numbered = false, preferCSSPageSize = false) {
   await page.setContent(css + body)
   save(name, await page.pdf({
-    format: 'A4', margin: { top: '25mm', bottom: '25mm', left: '25mm', right: '25mm' }, displayHeaderFooter: numbered, headerTemplate: '<span></span>',
+    preferCSSPageSize, format: 'A4', margin: { top: '25mm', bottom: '25mm', left: '25mm', right: '25mm' }, displayHeaderFooter: numbered, headerTemplate: '<span></span>',
     footerTemplate: '<div style="font:9pt Arial;width:100%;text-align:center">Halaman <span class="pageNumber"></span></div>',
   }))
 }
@@ -112,6 +112,41 @@ setup('buat sampel', async ({ page }) => {
   await html(page, 'seratus.pdf', Array.from({ length: 100 }, (_, i) =>
     `<div style="${i ? 'break-before:page' : ''}"><h2>Bagian ${i + 1}</h2>${`<p style="text-align:justify">${lorem}</p>`.repeat(7)}</div>`).join(''), true)
 
+  await html(page, 'warna.pdf', `<style>* { print-color-adjust: exact } .band { background: #12305c; color: #fff; padding: 8pt } thead th { background: #1f2fb8; color: #fff } tbody tr:nth-child(even) td { background: #eef1ff }</style>
+    <h2 style="color:#1f2fb8">Judul Berwarna</h2><p>Status kegiatan saat ini <span style="color:#c01020">terlambat dua minggu</span> dari jadwal semula.</p>
+    <p style="color:#ffffcc">Teks kuning pucat ini hampir tidak terlihat.</p><p>Batas akhir <span style="background:#ffe45c">tanggal 30 Mei</span> tidak berubah.</p>
+    <p class="band">Pengumuman penting di atas pita gelap</p>
+    <table><thead><tr><th>No</th><th>Kegiatan</th><th>Status</th></tr></thead><tbody>
+    ${['Pendataan', 'Verifikasi', 'Penyaluran', 'Evaluasi'].map((k, i) => `<tr><td>${i + 1}</td><td>${k}</td><td>${i < 2 ? 'Selesai' : ''}</td></tr>`).join('')}</tbody></table><p>${lorem}</p>`)
+
+  const bars = [120, 80, 150, 95]
+  const chart = `<svg width="420" height="230" font-family="Arial" font-size="9" style="display:block">${[0, 50, 100, 150].map((v) => `<line x1="40" x2="410" y1="${190 - v}" y2="${190 - v}" stroke="#bbb"/><text x="34" y="${193 - v}" text-anchor="end">${v}</text>`).join('')}
+    ${bars.map((v, i) => `<rect x="${65 + i * 88}" y="${190 - v}" width="40" height="${v}" fill="#1f2fb8"/><text x="${85 + i * 88}" y="204" text-anchor="middle">Triwulan ${i + 1}</text>`).join('')}</svg>`
+  const slice = (a: number, b: number, color: string) => `<path d="M80 80 L${80 + 70 * Math.cos(a)} ${80 + 70 * Math.sin(a)} A70 70 0 ${b - a > Math.PI ? 1 : 0} 1 ${80 + 70 * Math.cos(b)} ${80 + 70 * Math.sin(b)} Z" fill="${color}"/>`
+  const pie = `<svg width="280" height="160" font-family="Arial" font-size="9">${slice(0, 2.2, '#1f2fb8')}${slice(2.2, 4.4, '#d01030')}${slice(4.4, 6.283, '#e0a020')}
+    ${['Putra', 'Putri', 'Lainnya'].map((s, i) => `<rect x="175" y="${40 + i * 20}" width="9" height="9" fill="${['#1f2fb8', '#d01030', '#e0a020'][i]}"/><text x="190" y="${48 + i * 20}">${s}</text>`).join('')}</svg>`
+  const node = (x: number, y: number, s: string) => `<rect x="${x}" y="${y}" width="100" height="30" fill="none" stroke="#333"/><text x="${x + 50}" y="${y + 18}" text-anchor="middle">${s}</text>`
+  const org = `<svg width="420" height="120" font-family="Arial" font-size="11">${node(160, 5, 'Ketua')}${node(20, 80, 'Sekretaris')}${node(160, 80, 'Bendahara')}${node(300, 80, 'Lapangan')}<path d="M210 35 V80 M70 58 H350 M70 58 V80 M350 58 V80" stroke="#333" fill="none"/></svg>`
+  await html(page, 'diagram.pdf', `<div style="display:flex;gap:10pt;align-items:center"><svg width="44" height="44"><circle cx="22" cy="22" r="20" fill="#1f2fb8"/><path d="M12 30 L22 8 L32 30 Z" fill="#fff"/></svg><div><b>YAYASAN CARAKA</b><br>Jalan Merdeka 10, Purwokerto</div></div>
+    <p style="margin-top:12pt">${lorem}</p>${chart}<p>Gambar 1. Penerima bantuan tiap triwulan</p><p>${lorem}</p>${pie}<p>Susunan panitia digambarkan pada bagan berikut.</p>${org}
+    <div style="border:1px solid #1f2fb8;border-radius:10px;padding:8pt;margin:8pt 0">Catatan: ${lorem}</div>`)
+
+  await html(page, 'kop.pdf', `<div style="position:relative;text-align:center;height:60pt"><img src="data:image/png;base64,${badge.toString('base64')}" style="position:absolute;left:0;top:0;width:50pt"><b style="font-size:14pt">PEMERINTAH KABUPATEN BANYUMAS</b><br>DINAS SOSIAL<br>Jalan Merdeka 10, Purwokerto</div><hr><p>${lorem}</p>
+    <svg width="400" height="200" font-family="Arial" font-size="9" style="display:block"><rect x="40" y="10" width="340" height="150" fill="none" stroke="#333"/>
+    ${[40, 70, 100, 130].map((y) => `<line x1="40" x2="380" y1="${y}" y2="${y}" stroke="#ccc"/><text x="34" y="${y + 3}" text-anchor="end">${160 - y}</text>`).join('')}${[125, 210, 295].map((x) => `<line y1="10" y2="160" x1="${x}" x2="${x}" stroke="#ccc"/><text x="${x}" y="174" text-anchor="middle">${x}</text>`).join('')}
+    <polyline points="40,140 125,90 210,110 295,40 380,60" fill="none" stroke="#d01030" stroke-width="2"/></svg><p>Kalimat setelah grafik garis.</p>`)
+
+  await html(page, 'campuran.pdf', `<style>@page { size: A4; margin: 25mm } @page lebar { size: A4 landscape; margin: 25mm } .lebar { page: lebar }</style>
+    <h2>Bagian Tegak</h2><p>${lorem}</p><p>${lorem}</p>
+    <div class="lebar"><h2>Lampiran Mendatar</h2><table><tr>${Array.from({ length: 9 }, (_, i) => `<th>Kolom ${i + 1}</th>`).join('')}</tr><tr>${Array.from({ length: 9 }, (_, i) => `<td>${i * 11}</td>`).join('')}</tr></table></div>
+    <h2>Kembali Tegak</h2><p>${lorem}</p>`, true, true)
+
+  const plain = (rows: string[][], style = '') => `<table class="polos" style="${style}">${rows.map((r) => `<tr>${r.map((c, i) => `<td style="${i > 1 ? 'text-align:right' : ''}">${c}</td>`).join('')}</tr>`).join('')}</table>`
+  const goods = [['No', 'Uraian barang', 'Jumlah', 'Harga'], ['1', 'Buku tulis isi 38 lembar untuk siswa kelas satu sampai enam', '1.200', '4.500.000'], ['2', 'Pensil', '600', '900.000'], ['3', 'Tas sekolah', '85', '12.750.000']]
+  await html(page, 'sejajar.pdf', `<style>.polos td { border: 0; padding: 3pt 10pt } .garis tr { border-top: 1px solid #333; border-bottom: 1px solid #333 }</style>
+    <p>${lorem}</p>${plain(goods)}<p>${lorem}</p><div class="garis">${plain(goods.map((r) => r.map((c) => c.replace('Tas sekolah', 'Sepatu'))))}</div>
+    ${[['Nama', 'Siti Rahmawati'], ['Jabatan', 'Ketua panitia'], ['Alamat', 'Purwokerto'], ['Telepon', '0281 123']].map(([a, b]) => `<div style="display:flex"><span style="width:80pt">${a}</span><span style="width:26pt">:</span><span>${b}</span></div>`).join('')}`)
+
   const make = async (name: string, build: (doc: PDFDocument) => Promise<unknown>) => {
     const doc = await PDFDocument.create()
     await build(doc)
@@ -142,6 +177,14 @@ setup('buat sampel', async ({ page }) => {
       p.setCropBox(100, 150, 300, 400)
       p.setRotation(degrees(turn))
       p.drawText('Dipotong', { x: 200, y: 340, size: 14, font })
+    }
+  })
+  // Banyak pembuat PDF menggambar tiap sel sebagai persegi sendiri, bukan sebagai garis.
+  await make('sel-persegi.pdf', async (doc) => {
+    const p = doc.addPage([595, 842])
+    for (let r = 0; r < 5; r++) for (let c = 0; c < 4; c++) {
+      p.drawRectangle({ x: 60 + c * 110, y: 700 - r * 24, width: 110, height: 24, borderWidth: 0.7, borderColor: rgb(0, 0, 0), color: r ? undefined : rgb(0.1, 0.3, 0.2) })
+      p.drawText(`Sel ${r + 1}.${c + 1}`, { x: 66 + c * 110, y: 708 - r * 24, size: 10, color: r ? rgb(0, 0, 0) : rgb(1, 1, 1) })
     }
   })
   await make('gambar-putar.pdf', async (doc) => {

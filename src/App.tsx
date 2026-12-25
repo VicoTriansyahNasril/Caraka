@@ -9,10 +9,10 @@ import { Icon } from './ui/Icon'
 import type { Item } from './ui/files'
 
 const route = () => location.hash.replace(/^#\/?/, '')
-const systemDark = matchMedia('(prefers-color-scheme: dark)')
 
 function useTheme() {
-  const [dark, setDark] = useState(() => (localStorage.getItem('tema') ?? (systemDark.matches ? 'dark' : 'light')) === 'dark')
+  // Nilai awal sudah dipasang public/tema.js.
+  const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark')
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light'
     document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#0E1336' : '#FFF6E9')

@@ -25,7 +25,7 @@ export const bytes = (o: { base64: string }) => Buffer.from(o.base64, 'base64')
 export function unzip(o: { base64: string }) {
   const files = unzipSync(bytes(o))
   const xml = strFromU8(files['word/document.xml'])
-  const paras = [...xml.matchAll(/<w:p>.*?<\/w:p>|<w:p\/>/gs)].map(([p]) => ({ xml: p, text: [...p.matchAll(/<w:t(?: [^>]*)?>([^<]*)<\/w:t>|(<w:tab\/>)/g)].map((m) => m[1] ?? '\t').join('') }))
+  const paras = [...xml.matchAll(/<w:p>.*?<\/w:p>|<w:p\/>/gs)].map(([p]) => ({ xml: p, text: [...p.matchAll(/<w:t(?: [^>]*)?>([^<]*)<\/w:t>|(<w:tab\/>|<w:br\/>)/g)].map((m) => m[1] ?? (m[2] === '<w:br/>' ? '\n' : '\t')).join('') }))
   return { files, xml, paras, find: (s: string) => paras.find((p) => p.text.includes(s)), media: Object.keys(files).filter((f) => /^word\/media\/./.test(f)) }
 }
 

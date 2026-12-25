@@ -63,6 +63,13 @@ function localAssets(): Plugin {
 
 export default defineConfig({
   base: './',
+  // Build modern pdf.js butuh Chrome 128 / Safari 18.2; build legacy tetap jalan di WebView Android dan iPhone yang lebih lama.
+  resolve: {
+    alias: [
+      { find: /^pdfjs-dist$/, replacement: 'pdfjs-dist/legacy/build/pdf.mjs' },
+      { find: /^pdfjs-dist\/build\//, replacement: 'pdfjs-dist/legacy/build/' },
+    ],
+  },
   plugins: [react(), tailwind(), localAssets()],
   worker: { format: 'es' },
   build: { target: ['chrome111', 'safari16.4', 'firefox114'], chunkSizeWarningLimit: 2000 },

@@ -1,0 +1,15 @@
+// !$*UTF8*$!
+{ archiveVersion = 1; classes = {}; objectVersion = 77; rootObject = P0; objects = {
+P0 = {isa = PBXProject; buildConfigurationList = CL0; compatibilityVersion = "Xcode 16.0"; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, Base); mainGroup = G0; projectDirPath = ""; projectRoot = ""; targets = (T0); };
+G0 = {isa = PBXGroup; children = (S0, PR); sourceTree = "<group>"; };
+S0 = {isa = PBXFileSystemSynchronizedRootGroup; path = Tes; sourceTree = "<group>"; };
+PR = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = Tes.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+T0 = {isa = PBXNativeTarget; buildConfigurationList = CL1; buildPhases = (B0, B1, B2); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (S0); name = Tes; productName = Tes; productReference = PR; productType = "com.apple.product-type.bundle.ui-testing"; };
+B0 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+B1 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+B2 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+CL0 = {isa = XCConfigurationList; buildConfigurations = (C0); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+CL1 = {isa = XCConfigurationList; buildConfigurations = (C1); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+C0 = {isa = XCBuildConfiguration; buildSettings = {SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 17.0; ONLY_ACTIVE_ARCH = YES; }; name = Debug; };
+C1 = {isa = XCBuildConfiguration; buildSettings = {GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = id.caraka.tes; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 1; CODE_SIGN_IDENTITY = "-"; }; name = Debug; };
+}; }

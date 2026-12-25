@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="biru">#1F2FB8</color>
+    <!-- Mengikuti warna simbol dan latar di src/styles.css; versi gelapnya di values-night. -->
+    <color name="latar">#FFF6E9</color>
+    <color name="simbol">#1F2FB8</color>
+    <color name="kelopak">#F28C1B</color>
+</resources>
