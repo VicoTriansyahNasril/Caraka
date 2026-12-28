@@ -180,8 +180,16 @@ export async function htmlToPdf(fill: (host: HTMLElement) => Promise<void> | voi
   }
 }
 
+const WORD = { renderAltChunks: false, useBase64URL: true, renderChanges: false, renderComments: false }
+
+/** Pratinjau Word. Gaya di `:root` tidak berlaku di shadow DOM, jadi memakai pembungkus. */
+export async function drawWord(host: HTMLElement, file: Blob) {
+  await renderAsync(file, host, undefined, { ...WORD, inWrapper: true })
+  host.append(Object.assign(document.createElement('style'), { textContent: '.docx-wrapper{background:none!important;padding:0!important}.docx-wrapper>section.docx{box-shadow:none!important;margin-bottom:12px!important}' }))
+}
+
 export async function wordToPdf(file: File, signal: AbortSignal, progress?: (f: number) => void): Promise<Output> {
-  const { data, lost } = await htmlToPdf((host) => renderAsync(file, host, undefined, { inWrapper: false, renderAltChunks: false, useBase64URL: true, renderChanges: false, renderComments: false }).then(() => {}, () => {
+  const { data, lost } = await htmlToPdf((host) => renderAsync(file, host, undefined, { ...WORD, inWrapper: false }).then(() => {}, () => {
     throw new AppError('File Word ini tidak bisa dibaca.', 'Pastikan formatnya .docx (bukan .doc lama) dan bisa dibuka di Word.')
   }), signal, progress)
   if (!data) throw new AppError('Dokumen Word ini kosong.', 'Tidak ada halaman yang bisa diubah menjadi PDF.')

@@ -33,6 +33,7 @@ Membatalkan pekerjaan berarti menghentikan worker-nya, sehingga memori langsung 
 | `src/lib/video.ts`, `motion.ts` | Perbaiki dan ubah format video; `motion.ts` menghitung goyangan kamera |
 | `src/lib/find.ts` | Mencari NIK, NPWP, telepon, email, dan rekening untuk alat Sensor, serta letak tiap kata untuk dipilih dengan ketukan |
 | `src/pages/RedactCanvas.tsx` | Kanvas Sensor: ketuk kata, tekan lama lalu geser, kotak bebas, cubit untuk memperbesar |
+| `src/pages/Peek.tsx`, `src/ui/Thumb.tsx` | Pratinjau isi file sebelum diolah dan sebelum disimpan, serta gambar kecil di daftar file |
 | `src/lib/eta.ts`, `src/ui/Working.tsx` | Layar tunggu dengan perkiraan sisa waktu |
 | `src/lib/errors.ts` | Pesan kesalahan: apa yang terjadi dan apa yang bisa dilakukan |
 | `public/tema.js` | Memasang tema sebelum halaman digambar, supaya tidak ada kilatan terang |
@@ -48,6 +49,7 @@ Membatalkan pekerjaan berarti menghentikan worker-nya, sehingga memori langsung 
 - **Sensor otomatis hanya memberi usulan.** Kotaknya harus diperiksa pengguna, dan file tanpa kotak menahan proses supaya tidak ada yang lolos tanpa disadari.
 - **Taksiran ukuran berasal dari percobaan nyata.** Gambar dikodekan sebagian, dokumen kecil dibuat penuh di belakang layar. Bila tidak bisa ditaksir, aplikasi mengatakannya.
 - **Perkiraan waktu dihitung dari kecepatan yang terjadi**, dan tidak ditampilkan sebelum datanya cukup.
+- **Pratinjau hasil dibuka dari data yang akan disimpan**, bukan digambar terpisah. Word dan Excel ditata oleh browser, dan tabel besar hanya bagian awalnya. Word dan Excel di atas 3 MB menunggu diminta.
 - **Pembaca `.xlsx` ditulis sendiri**, karena paket yang umum di npm sudah usang, punya celah keamanan, atau tidak membaca gaya sel.
 - **Service worker ditulis sendiri**, karena `vite-plugin-pwa` membawa dependensi dengan celah keamanan.
 - **Data OCR dan pembaca HEIC** (besar) disimpan offline setelah pemakaian pertama di web. Di aplikasi HP selalu tersedia.

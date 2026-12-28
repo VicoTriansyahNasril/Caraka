@@ -6,7 +6,7 @@ const assets = new URL(`${import.meta.env.BASE_URL}pdfjs/`, document.baseURI).hr
 export type Preview = { count: number; render: (index: number, maxSide?: number) => Promise<HTMLCanvasElement>; close: () => void }
 
 /** Membuka PDF atau gambar untuk pratinjau; gambar dianggap dokumen satu halaman. */
-export async function openDoc({ file, kind }: Item): Promise<Preview> {
+export async function openDoc({ file, kind }: { file: Blob; kind: Item['kind'] }): Promise<Preview> {
   if (kind !== 'pdf') {
     const img = await createImageBitmap(file, { imageOrientation: 'from-image' })
     return {

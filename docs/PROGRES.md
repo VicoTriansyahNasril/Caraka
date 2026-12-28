@@ -15,6 +15,7 @@ Diperbarui 25 Desember 2026. Riwayat lengkap ada di `git log`.
 - Ubah format untuk PDF, Word, Excel, CSV, gambar, SVG, dan video, dengan taksiran ukuran
 - Perbaiki video, layar tunggu dengan perkiraan waktu, sensor banyak file dan pencarian data otomatis
 - Tampilan utama baru, pencarian alat, animasi logo, perbaiki foto, hapus metadata AI dan video
+- Pratinjau semua jenis file sebelum diolah dan sebelum disimpan, dan file yang sedang dikerjakan di layar tunggu
 
 ## Belum teruji
 - HP fisik, dan memotret di iPhone (kamera simulator tidak berfungsi)

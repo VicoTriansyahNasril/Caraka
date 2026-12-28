@@ -2,6 +2,7 @@ import { type ReactNode, useRef, useState } from 'react'
 import { type FileKind, formatSize, isHeic, isOffice, isVideo, sniff } from '../lib/files'
 import { Alert, Button } from './controls'
 import { Icon } from './Icon'
+import { Thumb } from './Thumb'
 
 /** 'any' = PDF dan gambar; 'media' = ditambah video; 'all' = ditambah Word, untuk halaman utama. */
 export type Accept = 'pdf' | 'image' | 'word' | 'any' | 'video' | 'media' | 'all'
@@ -106,10 +107,11 @@ export function FileList({ items, onChange, ordered, active, onPick }: { items: 
   }
   return (
     <ul className="divide-y divide-line rounded-xl border border-line bg-surface" aria-label="Daftar file">
-      {items.map(({ id, file, from }, i) => (
-        <li key={id} className={`flex items-center gap-1 py-1 pr-1 pl-3 ${active === id && items.length > 1 ? 'bg-sunken' : ''}`}>
+      {items.map(({ id, file, kind, from }, i) => (
+        <li key={id} className={`flex items-center gap-1 py-1 pr-1 pl-2 first:rounded-t-xl last:rounded-b-xl ${active === id && items.length > 1 ? 'bg-sunken' : ''}`}>
           {ordered && <span className="w-6 text-sm tabular-nums text-muted">{i + 1}</span>}
-          <button type="button" disabled={!onPick} onClick={() => onPick?.(id)} className="min-h-11 min-w-0 flex-1 text-left disabled:cursor-default">
+          {items.length > 1 && <Thumb of={file} kind={kind} size={file.size} read={() => file} />}
+          <button type="button" disabled={!onPick} onClick={() => onPick?.(id)} className="ml-1 min-h-11 min-w-0 flex-1 text-left disabled:cursor-default">
             <span className="block truncate text-sm font-semibold">{file.name}</span>
             <span className="text-xs text-muted">{from ? `${from.label}, ${formatSize(from.size)}` : formatSize(file.size)}</span>
           </button>

@@ -90,6 +90,26 @@ function drawSheet(host: HTMLElement, sheet: Sheet) {
   }
 }
 
+/** Calibri dan sejenisnya sering tidak terpasang, dan tanpa pengganti browser memakai Times. */
+function spareFont(host: HTMLElement) {
+  const list = [...host.querySelectorAll<HTMLElement>('p, span, td')].map((el) => [el, getComputedStyle(el).fontFamily] as const)
+  for (const [el, font] of list) if (!/serif|monospace/.test(font)) el.style.fontFamily = `${font}, ${/times|cambria|georgia|garamond|roman/i.test(font) ? 'serif' : 'Arial, sans-serif'}`
+}
+
+const PEEK = { sheets: 5, rows: 100, cols: 30 }
+/** Menggambar isi Word, Excel, atau CSV ke `host` untuk pratinjau. Mengembalikan true bila hanya sebagian yang digambar. */
+export async function drawOffice(host: HTMLElement, file: Blob, kind: OfficeExt): Promise<boolean> {
+  if (kind === 'docx') {
+    await (await import('./wordToPdf')).drawWord(host, file)
+    spareFont(host)
+    return false
+  }
+  const { sheets } = await readBook(new File([file], `Tabel.${kind}`), kind)
+  for (const s of sheets.slice(0, PEEK.sheets)) drawSheet(host, { ...s, cols: s.cols.slice(0, PEEK.cols), rows: s.rows.slice(0, PEEK.rows), pics: s.pics.filter((p) => p.row < PEEK.rows && p.col < PEEK.cols) })
+  spareFont(host)
+  return sheets.length > PEEK.sheets || sheets.some((s) => s.rows.length > PEEK.rows || s.cols.length > PEEK.cols)
+}
+
 function sheetDoc(sheets: Sheet[]): Doc {
   return {
     header: [], footer: [], firstPage: 1, font: 'Calibri', size: 11, line: 1,

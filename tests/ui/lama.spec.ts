@@ -20,8 +20,13 @@ test.beforeEach(async ({ page }) => {
   page.on('console', (m) => /is not a (function|constructor)|is not defined/.test(m.text()) && missing.push(m.text()))
   await page.addInitScript(strip)
   await page.route(/\/assets\/(previewWorker|worker)[^/]*\.js$/, async (route) => {
-    const res = await route.fetch()
-    await route.fulfill({ response: res, body: strip + (await res.text()) })
+    try {
+      const res = await route.fetch()
+      await route.fulfill({ response: res, body: strip + (await res.text()) })
+    } catch {
+      // Halaman ditutup selagi worker pratinjau dimuat. Bila masih dibutuhkan, abort membuat tesnya gagal.
+      await route.abort().catch(() => {})
+    }
   })
 })
 test.afterEach(() => expect(missing).toEqual([]))

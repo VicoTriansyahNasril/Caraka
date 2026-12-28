@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AppError, toAppError } from '../lib/errors'
-import { formatSize } from '../lib/files'
+import { type Output, formatSize } from '../lib/files'
 import { runJob } from '../lib/run'
 import { canSaveToDevice, isNative, saveOutputs, saveToDevice } from '../lib/save'
 import type { Target } from '../lib/convert'
@@ -11,11 +11,13 @@ import { Alert, Button } from '../ui/controls'
 import { Help } from '../ui/Help'
 import { Icon } from '../ui/Icon'
 import { Player } from '../ui/Player'
+import { Thumb } from '../ui/Thumb'
 import { type Progress, Working } from '../ui/Working'
 import { Dropzone, FileList, type Item } from '../ui/files'
 import { ConvertOptions, TargetPicker, chosen } from './ConvertOptions'
 import { EnhancePreview } from './EnhancePreview'
 import { Options } from './Options'
+import { Peek } from './Peek'
 import { type Redact as RedactJob, RedactOptions, RedactStrip, boxesOf, withBoxes } from './RedactFiles'
 import { Stage } from './Stage'
 import { WatermarkPreview } from './WatermarkPreview'
@@ -78,7 +80,7 @@ export function ToolPage({ tool, initial, to }: { tool: Tool; initial: Item[]; t
     </div>
   )
 
-  const list = <FileList items={items} onChange={(next) => { setItems(next); if (tool.single || !next.length) { setJob(tool.job); setPast([]) } }} ordered={tool.ordered} active={shown?.id} onPick={/^(watermark|enhance|video|redact)$/.test(job.op) ? setActive : undefined} />
+  const list = <FileList items={items} onChange={(next) => { setItems(next); if (tool.single || !next.length) { setJob(tool.job); setPast([]) } }} ordered={tool.ordered} active={shown?.id} onPick={tool.single ? undefined : setActive} />
   const more = !tool.single && <Dropzone compact accept={tool.accept} onAdd={(added) => setItems([...items, ...added])} />
 
   if (results) return (
@@ -111,6 +113,7 @@ export function ToolPage({ tool, initial, to }: { tool: Tool; initial: Item[]; t
             {job.op === 'enhance' && <EnhancePreview item={shown} options={job.options} />}
             {job.op === 'redact' && <Stage key={shown.id} item={shown} job={{ ...job, boxes: boxesOf(job, shown.id) }} onChange={(next) => next.op === 'redact' && mark(withBoxes(job, shown.id, next.boxes))} onUndo={past.length ? undo : undefined} />}
             {job.op === 'redact' && items.length > 1 && <RedactStrip job={job} items={items} active={shown.id} onPick={setActive} />}
+            {!tool.single && !/^(watermark|enhance|video|redact)$/.test(job.op) && <Peek key={shown.id} file={shown.file} kind={shown.kind} label={`Pratinjau ${shown.file.name}`} />}
             {tool.single && <Stage item={items[0]} job={job} onChange={setJob} />}
             {job.op === 'redact' && items.length > 1 ? (
               <details className="rounded-xl border border-line bg-surface">
@@ -136,10 +139,13 @@ export function ToolPage({ tool, initial, to }: { tool: Tool; initial: Item[]; t
           </div>
         </div>
       )}
-      {progress !== null && <Working {...progress} onCancel={() => abort.current?.abort()} />}
+      {progress !== null && <Working {...progress} item={tool.ordered ? undefined : items[Math.min(items.length - 1, Math.floor(progress.value * items.length))]} onCancel={() => abort.current?.abort()} />}
     </>
   )
 }
+
+const extOf = (name: string) => name.split('.').pop()!.toLowerCase()
+const blobOf = (o: Output) => new Blob([o.data], { type: o.type })
 
 function Results({ results, zipName }: { results: Result[]; zipName: string }) {
   const [error, setError] = useState<AppError | null>(null)
@@ -147,9 +153,14 @@ function Results({ results, zipName }: { results: Result[]; zipName: string }) {
   // Menu berbagi dan file besar butuh waktu; ketukan berulang tidak boleh menyimpan dua kali.
   const [busy, setBusy] = useState(false)
   const outputs = results.flatMap((r) => r.outputs)
-  const [movie] = useState(() => { const v = outputs.find((o) => /^video\/(mp4|webm)/.test(o.type)); return v && new Blob([v.data], { type: v.type }) })
-  const [picture] = useState(() => { const v = outputs.length === 1 && outputs[0].type.startsWith('image/') ? outputs[0] : null; return v && URL.createObjectURL(new Blob([v.data], { type: v.type })) })
-  useEffect(() => () => { if (picture) URL.revokeObjectURL(picture) }, [picture])
+  const [active, setActive] = useState(0)
+  const panel = useRef<HTMLDivElement>(null)
+  // Hanya hasil yang sedang dilihat yang disalin, supaya memori HP tidak penuh.
+  const shown = useMemo(() => outputs[active] && { name: outputs[active].name, file: blobOf(outputs[active]) }, [results, active])
+  const pick = (o: Output) => {
+    setActive(outputs.indexOf(o))
+    panel.current?.scrollIntoView({ block: 'nearest' })
+  }
   const count = outputs.length > 1 ? ` semua (${outputs.length} file${isNative ? '' : ', ZIP'})` : ' hasil'
   const attempt = async (task: Promise<void>, done = false) => {
     setError(null)
@@ -175,24 +186,23 @@ function Results({ results, zipName }: { results: Result[]; zipName: string }) {
         </div>
       )}
       {outputs.length > 0 && <p className="text-sm text-muted">Disimpan sebagai file baru. File aslimu tidak diubah.</p>}
-      {movie && <Player file={movie} label="Hasil video" />}
-      {picture && <img src={picture} alt={`Hasil ${outputs[0].name}`} className="checker mx-auto block max-h-[40dvh] max-w-full rounded-xl border border-line object-contain" />}
+      {shown && <div ref={panel} className="scroll-mt-[calc(env(safe-area-inset-top)+0.5rem)]"><Peek key={active} file={shown.file} kind={extOf(shown.name)} label={shown.file.type.startsWith('video/') ? 'Hasil video' : `Hasil ${shown.name}`} /></div>}
       {saved && <p role="status" className="font-semibold text-good">Tersimpan di Download/Caraka.</p>}
       {error && <Alert title={error.message}>{error.hint}</Alert>}
       <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
         {results.flatMap((r, i) => r.error
           ? [<li key={i} className="p-3 text-sm"><b className="block truncate">{r.source}</b><span className="font-semibold text-danger">{r.error.message}</span> {r.error.hint}</li>]
           : r.outputs.map((o, j) => {
-            const ext = (n: string) => n.split('.').pop()!.toLowerCase()
-            const smaller = r.outputs.length === 1 && ext(r.source) === ext(o.name) ? 1 - o.data.length / r.size : 0
+            const smaller = r.outputs.length === 1 && extOf(r.source) === extOf(o.name) ? 1 - o.data.length / r.size : 0
             return (
-              <li key={`${i}-${j}`} className="flex items-center gap-3 py-2 pr-1 pl-3">
-                <div className="min-w-0 flex-1 text-sm">
+              <li key={`${i}-${j}`} className={`flex items-center gap-3 py-2 pr-1 pl-2 first:rounded-t-xl last:rounded-b-xl ${outputs.length > 1 && outputs[active] === o ? 'bg-sunken' : ''}`}>
+                {outputs.length > 1 && <Thumb of={o} kind={extOf(o.name)} size={o.data.length} read={() => blobOf(o)} />}
+                <button type="button" disabled={outputs.length < 2} aria-pressed={outputs.length > 1 ? outputs[active] === o : undefined} onClick={() => pick(o)} className="min-h-11 min-w-0 flex-1 text-left text-sm disabled:cursor-default">
                   <b className="block truncate font-semibold">{o.name}</b>
                   <span className="text-muted">{formatSize(o.data.length)}</span>
                   {smaller >= 0.01 && <span className="font-semibold text-good"> lebih kecil {Math.round(smaller * 100)}% dari {formatSize(r.size)}</span>}
                   {o.note && <span className="block text-muted">{o.note}</span>}
-                </div>
+                </button>
                 {outputs.length > 1 && <Button variant="bare" className="w-11 px-0!" aria-label={`Simpan ${o.name}`} disabled={busy} onClick={() => save([o])}><Icon name="save" /></Button>}
               </li>
             )
